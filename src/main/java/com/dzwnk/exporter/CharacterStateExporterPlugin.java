@@ -97,6 +97,8 @@ import net.runelite.client.ui.NavigationButton;
 )
 public class CharacterStateExporterPlugin extends Plugin
 {
+    private static final int BANK_FILLER_ID = 20594;
+
     private static final String PLUGIN_VERSION = "0.6.0";
     private static final Path RUNELITE_DIR = RuneLite.RUNELITE_DIR.toPath().toAbsolutePath().normalize();
     private static final Path BASE_OUTPUT_DIR = RUNELITE_DIR.resolve("character-exporter").normalize();
@@ -1880,12 +1882,24 @@ public class CharacterStateExporterPlugin extends Plugin
                 continue;
             }
 
+            if (item.getId() == BANK_FILLER_ID)
+            {
+                continue;
+            }
+            // Bank placeholders sit in the container with quantity 1 under their own placeholder id.
+            // canonicalize() turns them into the real item, so record that they are placeholders first.
+            boolean placeholder = itemManager.getItemComposition(item.getId()).getPlaceholderTemplateId() != -1;
+
             int canonicalId = itemManager.canonicalize(item.getId());
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("slot", slot);
             row.put("id", canonicalId);
             row.put("quantity", item.getQuantity());
             row.put("name", safeItemName(canonicalId));
+            if (placeholder)
+            {
+                row.put("placeholder", true);
+            }
             items.add(row);
         }
 
