@@ -43,6 +43,16 @@ public interface CharacterStateExporterConfig extends Config
     }
 
     @ConfigItem(
+        keyName = "exportSlayerTask",
+        name = "Export Slayer task",
+        description = "Write the current Slayer assignment and remaining count to a local file"
+    )
+    default boolean exportSlayerTask()
+    {
+        return false;
+    }
+
+    @ConfigItem(
         keyName = "exportQuests",
         name = "Export quests",
         description = "Write quest state snapshot"

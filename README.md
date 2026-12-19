@@ -16,6 +16,17 @@ A RuneLite plugin that writes your character's full state to local JSON files, f
 | `inventory.json` | Inventory changed | Carried items |
 | `equipment.json` | Equipment changed | Worn items |
 
+### Slayer task export
+
+Enable **Export Slayer task** in Character Export settings. Once enabled, the current main-game
+assignment is recorded on login and by **Sync Available**. Progress is checked at most once every
+30 seconds and an unchanged assignment is refreshed every five minutes while logged in.
+
+RuneLite manages this export at
+`.runelite/plugin-data/character-export/<Character Name>/slayer_task.json`. The file contains
+the character name, observation time, assignment, remaining kills, starting count when available,
+and assignment restrictions. An empty `task` object indicates that no assignment is active.
+
 ### Notes on coverage
 
 - **Diaries**: tier completion and tasks-done counts are always available. Named per-task lists require opening the diary journal in-game (all areas except Karamja, which has individual varbits). Widget-scraped data persists across sessions.
