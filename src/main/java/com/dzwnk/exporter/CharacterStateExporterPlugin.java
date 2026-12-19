@@ -37,8 +37,10 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.OffsetDateTime;
 import java.util.ArrayDeque;
@@ -88,10 +90,12 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.util.Filepath;
 
 @Slf4j
 @PluginDescriptor(
     name = "Character Export",
+    internalName = "character-export",
     description = "Saves stats, quests, diaries, combat achievements, bank, inventory, equipment, and collection log as local JSON files in .runelite/character-exporter/.",
     tags = {"export", "data", "bank", "quests", "stats", "seed", "inventory", "equipment", "diary", "combat", "collection", "log"}
 )
@@ -104,6 +108,7 @@ public class CharacterStateExporterPlugin extends Plugin
     private Gson prettyGson;
 
     private static final String CHARACTER_FILE = "character.json";
+    private static final String SLAYER_TASK_FILE = "slayer_task.json";
     private static final String QUESTS_FILE = "quests.json";
     private static final String DIARIES_FILE = "diaries.json";
     private static final String COMBAT_ACHIEVEMENTS_FILE = "combat_achievements.json";
@@ -113,6 +118,8 @@ public class CharacterStateExporterPlugin extends Plugin
     private static final String EXPORTER_LOG_FILE = "exporter.log";
 
     private static final long CHARACTER_EXPORT_INTERVAL_MS = 1000L;
+    private static final long SLAYER_TASK_EXPORT_INTERVAL_MS = TimeUnit.SECONDS.toMillis(30);
+    private static final long SLAYER_TASK_HEARTBEAT_MS = TimeUnit.MINUTES.toMillis(5);
     private static final long QUEST_EXPORT_INTERVAL_MS = 5000L;
     private static final long CONTAINER_EXPORT_INTERVAL_MS = 1000L;
     private static final long INVENTORY_EXPORT_INTERVAL_MS = 5000L;
@@ -537,7 +544,12 @@ public class CharacterStateExporterPlugin extends Plugin
             resolveAccount();
         }
 
-        if (!pendingInitialCharacterExport || client.getGameState() != GameState.LOGGED_IN)
+        if (!pendingInitialCharacterExport)
+        {
+            exportSlayerTaskSnapshot(SLAYER_TASK_EXPORT_INTERVAL_MS);
+            return;
+        }
+        if (client.getGameState() != GameState.LOGGED_IN)
         {
             return;
         }
@@ -551,6 +563,7 @@ public class CharacterStateExporterPlugin extends Plugin
         pendingInitialCharacterExport = false;
         updateReadinessSnapshot();
         exportCharacterSnapshot("initial_game_tick");
+        exportSlayerTaskSnapshot(0L);
         requestObservabilityWrite(false);
     }
 
@@ -842,6 +855,83 @@ public class CharacterStateExporterPlugin extends Plugin
             "world", client.getWorld()
         ));
         writeJson("character", CHARACTER_FILE, payload);
+    }
+
+    private void exportSlayerTaskSnapshot(long minimumIntervalMs)
+    {
+        String name = currentAccountName;
+        if (!config.exportSlayerTask() || name == null || client.getGameState() != GameState.LOGGED_IN
+            || !acquireExportSlot(SLAYER_TASK_FILE, minimumIntervalMs))
+        {
+            return;
+        }
+        Player player = client.getLocalPlayer();
+        if (player == null || player.getName() == null || !name.equals(sanitizeFileName(player.getName().trim())))
+        {
+            return;
+        }
+        List<String> worlds = worldTypes();
+        Map<String, Object> task = SlayerTaskSnapshot.capture(client, worlds);
+        if (task == null)
+        {
+            return;
+        }
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("kind", "slayer_task");
+        payload.put("schema_version", 1);
+        payload.put("plugin_version", PLUGIN_VERSION);
+        payload.put("account_name", player.getName().trim());
+        payload.put("world_types", worlds);
+        payload.put("task", task);
+        String stable = stableJson(payload);
+        payload.put("exported_at", OffsetDateTime.now().toString());
+        String json = serializePayload(SLAYER_TASK_FILE, payload);
+        if (stable == null || json == null)
+        {
+            return;
+        }
+        submitWriter(() -> writeSlayerTask(name, stable, json, minimumIntervalMs == 0L));
+    }
+
+    private void writeSlayerTask(String account, String stable, String json, boolean force)
+    {
+        String key = SLAYER_TASK_FILE + ":" + account;
+        try
+        {
+            Filepath folder = getPluginDirectory().joinSegment(account);
+            folder.createDirectories();
+            Filepath target = folder.joinSegment(SLAYER_TASK_FILE);
+            if (!force && stable.equals(lastStablePayloadByFile.get(key)) && target.exists()
+                && System.currentTimeMillis() - target.getLastModifiedTime().toMillis() < SLAYER_TASK_HEARTBEAT_MS)
+            {
+                return;
+            }
+
+            Filepath pending = folder.createTempFile(".slayer-task-", ".tmp");
+            try
+            {
+                pending.write(json + System.lineSeparator());
+                try
+                {
+                    pending.moveTo(target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                }
+                catch (AtomicMoveNotSupportedException ex)
+                {
+                    pending.moveTo(target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+            finally
+            {
+                pending.deleteIfExists();
+            }
+            lastStablePayloadByFile.put(key, stable);
+            warnedFailureKeys.remove("write:" + SLAYER_TASK_FILE);
+        }
+        catch (IOException | IllegalArgumentException ex)
+        {
+            warnOnce("write:" + SLAYER_TASK_FILE, "Failed writing Slayer task export", ex);
+        }
     }
 
     private void exportQuestSnapshot(String reason)
@@ -2096,6 +2186,7 @@ public class CharacterStateExporterPlugin extends Plugin
         clientThread.invokeLater(() ->
         {
             exportCharacterSnapshot("manual_panel");
+            exportSlayerTaskSnapshot(0L);
             for (ContainerKind containerKind : ContainerKind.values())
             {
                 exportContainerSnapshot(containerKind, "manual_panel", 0L);
