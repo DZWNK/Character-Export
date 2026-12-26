@@ -167,6 +167,21 @@ final class AccountOverview
         observations.put(key, row);
     }
 
+    // Called on the writer thread after publication. Never pass the mutable
+    // observation maps to the Swing thread.
+    Map<String, String> extraStatuses(Set<String> enabled, Set<String> pending)
+    {
+        Map<String, String> statuses = new LinkedHashMap<>();
+        for (OptionalDataset dataset : OptionalDataset.ALL)
+        {
+            if (!enabled.contains(dataset.key)) continue;
+            Map<String, Object> row = observations.getOrDefault(dataset.key, Map.of());
+            String status = (String) row.getOrDefault("status", "unknown");
+            statuses.put(dataset.key, pending.contains(dataset.key) ? "pending" : status);
+        }
+        return statuses;
+    }
+
     void publish(Path dir, Gson gson, Set<String> enabled, Set<String> pending, boolean bankOpen, boolean ended) throws IOException
     {
         Map<String, Object> rows = new java.util.TreeMap<>();

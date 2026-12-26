@@ -119,6 +119,8 @@ class CharacterStateExporterPanel extends PluginPanel
     private final Map<String, String> datasetFiles = new LinkedHashMap<>();
     private final JLabel directoryLabel;
     private final JLabel accountLabel;
+    private final JLabel extrasLabel = new JLabel();
+    private Map<String, String> displayedExtras = Map.of();
     private final JLabel holdingsLabel = new JLabel();
     private final JComboBox<String> fileDropdown;
     private volatile Path currentOutputDir;
@@ -155,6 +157,10 @@ class CharacterStateExporterPanel extends PluginPanel
         holdingsLabel.setToolTipText("Local holdings API · enabled containers observed together in the last saved snapshot");
         holdingsLabel.setVisible(false);
         add(holdingsLabel);
+
+        extrasLabel.setAlignmentX(CENTER_ALIGNMENT);
+        extrasLabel.setVisible(false);
+        add(extrasLabel);
 
         // Status header
         JLabel statusHeader = new JLabel("Export Status");
@@ -321,6 +327,7 @@ class CharacterStateExporterPanel extends PluginPanel
         currentOutputDir = outputDir;
         SwingUtilities.invokeLater(() ->
         {
+            displayExtras(Map.of());
             accountLabel.setText(playerName);
             accountLabel.setForeground(Color.WHITE);
             directoryLabel.setText("character-exporter/" + playerName + "/");
@@ -351,11 +358,40 @@ class CharacterStateExporterPanel extends PluginPanel
         });
     }
 
+    void setExtraStatuses(Path dir, Map<String, String> statuses)
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            if (dir.equals(currentOutputDir)) displayExtras(statuses);
+        });
+    }
+
+    private void displayExtras(Map<String, String> statuses)
+    {
+        if (displayedExtras.equals(statuses)) return;
+        displayedExtras = statuses;
+        extrasLabel.setVisible(!statuses.isEmpty());
+        int observed = 0;
+        StringBuilder text = new StringBuilder("<html>Optional account sources<br>");
+        for (OptionalDataset dataset : OptionalDataset.ALL)
+        {
+            String status = statuses.get(dataset.key);
+            if (status == null) continue;
+            if ("observed".equals(status) || "partial".equals(status)) observed++;
+            text.append("<br>").append(dataset.key.replace('_', ' ')).append(" · ").append(status);
+            if ("unknown".equals(status)) text.append("<br>").append(dataset.hint);
+        }
+        extrasLabel.setText(observed + "/" + statuses.size() + " extra sources observed");
+        extrasLabel.setForeground(statuses.containsValue("failed") ? Color.ORANGE : ColorScheme.LIGHT_GRAY_COLOR);
+        extrasLabel.setToolTipText(text.append("<br><br>Partial sources have limited coverage.</html>").toString());
+    }
+
     void clearAccount()
     {
         currentOutputDir = null;
         SwingUtilities.invokeLater(() ->
         {
+            displayExtras(Map.of());
             accountLabel.setText("Not logged in");
             accountLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
             directoryLabel.setText("character-exporter/");

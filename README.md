@@ -14,6 +14,10 @@ Run `./dev logout-test` for an offline replay of rapid logout without game input
 Enable only the categories you need. All nine preview switches below start
 off. Use **Account overview** and **Sync Available** to inspect readiness.
 A file may be partial or unavailable until its source is observed.
+With **Account overview** enabled, hover over **extra sources observed**
+in the sidebar to see each enabled source. Partial readings count as
+observed. Pending, unknown and failed sources do not. A lower count can
+be expected when an account has no kingdom or exchange observations.
 
 | File | Purpose |
 |---|---|

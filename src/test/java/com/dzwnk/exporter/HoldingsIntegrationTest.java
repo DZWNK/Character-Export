@@ -1050,4 +1050,38 @@ public class HoldingsIntegrationTest
         assertEquals(100, saved("slayer_profile.json").get("points").getAsInt());
         assertTrue(saved(AccountOverview.FILE).get("login_ended").getAsBoolean());
     }
+
+    @Test
+    public void extraSourceSummarySeparatesUnavailableAndResetsAcrossCharacters() throws Exception
+    {
+        CharacterStateExporterPanel[] view = new CharacterStateExporterPanel[1];
+        Path dir = folder.getRoot().toPath();
+        SwingUtilities.invokeAndWait(() -> view[0] = new CharacterStateExporterPanel(() -> {}));
+        view[0].setAccount("Example", dir);
+        view[0].setExtraStatuses(dir, Map.of("unlocks", "partial", "slayer_profile", "observed",
+            "kingdom", "unknown", "house", "pending"));
+        SwingUtilities.invokeAndWait(() -> {
+            javax.swing.JLabel label = extraSummary(view[0]);
+            assertTrue(label.isVisible());
+            assertEquals("2/4 extra sources observed", label.getText());
+            assertTrue(label.getToolTipText().contains("Visit Miscellania"));
+            assertTrue(label.getToolTipText().contains("house · pending"));
+        });
+        view[0].setAccount("Other", dir.resolve("Other"));
+        view[0].setExtraStatuses(dir, Map.of("house", "observed"));
+        SwingUtilities.invokeAndWait(() -> assertFalse(extraSummary(view[0]).isVisible()));
+    }
+
+    private static javax.swing.JLabel extraSummary(CharacterStateExporterPanel view)
+    {
+        for (java.awt.Component component : view.getComponents())
+        {
+            if (component instanceof javax.swing.JLabel
+                && ((javax.swing.JLabel) component).getText().endsWith("extra sources observed"))
+            {
+                return (javax.swing.JLabel) component;
+            }
+        }
+        throw new AssertionError("No source summary");
+    }
 }

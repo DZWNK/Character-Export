@@ -3029,6 +3029,7 @@ public class CharacterStateExporterPlugin extends Plugin
         Path dir = accountOutputDir;
         if (dir == null || !writesEnabled || !config.exportOverview())
         {
+            if (dir != null && overviewSettings != null) panel.setExtraStatuses(dir, Map.of());
             overviewSettings = null;
             return;
         }
@@ -3067,9 +3068,10 @@ public class CharacterStateExporterPlugin extends Plugin
                 unpaired.forEach(index::markUnpaired);
                 boolean first = !Files.exists(dir.resolve(AccountOverview.FILE));
                 index.publish(dir, gson, enabled, pending, visible, ending);
-                if (first && index == overview)
+                if (!ending && index == overview && config.exportOverview())
                 {
-                    panel.overviewAvailable();
+                    if (first) panel.overviewAvailable();
+                    panel.setExtraStatuses(dir, index.extraStatuses(enabled, pending));
                 }
                 warnedFailureKeys.remove("write:overview");
             }
@@ -3085,6 +3087,10 @@ public class CharacterStateExporterPlugin extends Plugin
     {
         flushExports(true);
         flushContainers(true);
+        if (accountOutputDir != null && overviewSettings != null)
+        {
+            panel.setExtraStatuses(accountOutputDir, Map.of());
+        }
         if (overviewSettings != null || overviewDirty)
         {
             publishOverview(true);
