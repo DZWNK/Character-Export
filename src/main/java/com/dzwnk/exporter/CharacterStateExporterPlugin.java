@@ -111,7 +111,7 @@ public class CharacterStateExporterPlugin extends Plugin
 {
     private static final int BANK_FILLER_ID = 20594;
 
-    private static final String PLUGIN_VERSION = "0.7.0";
+    private static final String PLUGIN_VERSION = "0.7.1";
     private static final Path RUNELITE_DIR = RuneLite.RUNELITE_DIR.toPath().toAbsolutePath().normalize();
     private static final Path BASE_OUTPUT_DIR = RUNELITE_DIR.resolve("character-exporter").normalize();
     // Initialised in startUp() from the injected Gson to satisfy plugin-hub rules.
