@@ -78,6 +78,7 @@ import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.RuneLite;
 import net.runelite.client.callback.ClientThread;
@@ -124,18 +125,90 @@ public class CharacterStateExporterPlugin extends Plugin
     // Achievement diary definitions: {name, easy_varbit, medium_varbit, hard_varbit, elite_varbit}
     // Order must match DIARY_COUNT_VARBITS and DIARY_WIDGET_TITLES
     private static final Object[][] DIARY_DEFINITIONS = {
-        {"Ardougne", 4458, 4459, 4460, 4461},
-        {"Desert", 4483, 4484, 4485, 4486},
-        {"Falador", 4462, 4463, 4464, 4465},
-        {"Fremennik", 4491, 4492, 4493, 4494},
-        {"Kandarin", 4475, 4476, 4477, 4478},
-        {"Karamja", 3578, 3599, 3611, 4566},
-        {"Kourend & Kebos", 7925, 7926, 7927, 7928},
-        {"Lumbridge & Draynor", 4495, 4496, 4497, 4498},
-        {"Morytania", 4487, 4488, 4489, 4490},
-        {"Varrock", 4479, 4480, 4481, 4482},
-        {"Western Provinces", 4471, 4472, 4473, 4474},
-        {"Wilderness", 4466, 4467, 4468, 4469},
+        {
+            "Ardougne",
+            VarbitID.ARDOUGNE_DIARY_EASY_COMPLETE,
+            VarbitID.ARDOUGNE_DIARY_MEDIUM_COMPLETE,
+            VarbitID.ARDOUGNE_DIARY_HARD_COMPLETE,
+            VarbitID.ARDOUGNE_DIARY_ELITE_COMPLETE
+        },
+        {
+            "Desert",
+            VarbitID.DESERT_DIARY_EASY_COMPLETE,
+            VarbitID.DESERT_DIARY_MEDIUM_COMPLETE,
+            VarbitID.DESERT_DIARY_HARD_COMPLETE,
+            VarbitID.DESERT_DIARY_ELITE_COMPLETE
+        },
+        {
+            "Falador",
+            VarbitID.FALADOR_DIARY_EASY_COMPLETE,
+            VarbitID.FALADOR_DIARY_MEDIUM_COMPLETE,
+            VarbitID.FALADOR_DIARY_HARD_COMPLETE,
+            VarbitID.FALADOR_DIARY_ELITE_COMPLETE
+        },
+        {
+            "Fremennik",
+            VarbitID.FREMENNIK_DIARY_EASY_COMPLETE,
+            VarbitID.FREMENNIK_DIARY_MEDIUM_COMPLETE,
+            VarbitID.FREMENNIK_DIARY_HARD_COMPLETE,
+            VarbitID.FREMENNIK_DIARY_ELITE_COMPLETE
+        },
+        {
+            "Kandarin",
+            VarbitID.KANDARIN_DIARY_EASY_COMPLETE,
+            VarbitID.KANDARIN_DIARY_MEDIUM_COMPLETE,
+            VarbitID.KANDARIN_DIARY_HARD_COMPLETE,
+            VarbitID.KANDARIN_DIARY_ELITE_COMPLETE
+        },
+        {
+            "Karamja",
+            VarbitID.ATJUN_EASY_DONE,
+            VarbitID.ATJUN_MED_DONE,
+            VarbitID.ATJUN_HARD_DONE,
+            VarbitID.KARAMJA_DIARY_ELITE_COMPLETE
+        },
+        {
+            "Kourend & Kebos",
+            VarbitID.KOUREND_DIARY_EASY_COMPLETE,
+            VarbitID.KOUREND_DIARY_MEDIUM_COMPLETE,
+            VarbitID.KOUREND_DIARY_HARD_COMPLETE,
+            VarbitID.KOUREND_DIARY_ELITE_COMPLETE
+        },
+        {
+            "Lumbridge & Draynor",
+            VarbitID.LUMBRIDGE_DIARY_EASY_COMPLETE,
+            VarbitID.LUMBRIDGE_DIARY_MEDIUM_COMPLETE,
+            VarbitID.LUMBRIDGE_DIARY_HARD_COMPLETE,
+            VarbitID.LUMBRIDGE_DIARY_ELITE_COMPLETE
+        },
+        {
+            "Morytania",
+            VarbitID.MORYTANIA_DIARY_EASY_COMPLETE,
+            VarbitID.MORYTANIA_DIARY_MEDIUM_COMPLETE,
+            VarbitID.MORYTANIA_DIARY_HARD_COMPLETE,
+            VarbitID.MORYTANIA_DIARY_ELITE_COMPLETE
+        },
+        {
+            "Varrock",
+            VarbitID.VARROCK_DIARY_EASY_COMPLETE,
+            VarbitID.VARROCK_DIARY_MEDIUM_COMPLETE,
+            VarbitID.VARROCK_DIARY_HARD_COMPLETE,
+            VarbitID.VARROCK_DIARY_ELITE_COMPLETE
+        },
+        {
+            "Western Provinces",
+            VarbitID.WESTERN_DIARY_EASY_COMPLETE,
+            VarbitID.WESTERN_DIARY_MEDIUM_COMPLETE,
+            VarbitID.WESTERN_DIARY_HARD_COMPLETE,
+            VarbitID.WESTERN_DIARY_ELITE_COMPLETE
+        },
+        {
+            "Wilderness",
+            VarbitID.WILDERNESS_DIARY_EASY_COMPLETE,
+            VarbitID.WILDERNESS_DIARY_MEDIUM_COMPLETE,
+            VarbitID.WILDERNESS_DIARY_HARD_COMPLETE,
+            VarbitID.WILDERNESS_DIARY_ELITE_COMPLETE
+        },
     };
     private static final String[] DIARY_TIERS = {"easy", "medium", "hard", "elite"};
     private enum DiaryContinuationKind
@@ -169,26 +242,94 @@ public class CharacterStateExporterPlugin extends Plugin
 
     // Task count varbits per diary area/tier — order matches DIARY_DEFINITIONS
     private static final int[][] DIARY_COUNT_VARBITS = {
-        {6291, 6292, 6293, 6294}, // Ardougne
-        {6307, 6308, 6309, 6310}, // Desert
-        {6299, 6300, 6301, 6302}, // Falador
-        {6323, 6324, 6325, 6326}, // Fremennik
-        {6327, 6328, 6329, 6330}, // Kandarin
-        {2423, 6288, 6289, 6290}, // Karamja
-        {7933, 7934, 7935, 7936}, // Kourend & Kebos
-        {6295, 6296, 6297, 6298}, // Lumbridge & Draynor
-        {6315, 6316, 6317, 6318}, // Morytania
-        {6303, 6304, 6305, 6306}, // Varrock
-        {6319, 6320, 6321, 6322}, // Western Provinces
-        {6311, 6312, 6313, 6314}, // Wilderness
+        {
+            VarbitID.ARDOUGNE_EASY_COUNT,
+            VarbitID.ARDOUGNE_MED_COUNT,
+            VarbitID.ARDOUGNE_HARD_COUNT,
+            VarbitID.ARDOUGNE_ELITE_COUNT
+        },
+        {
+            VarbitID.DESERT_EASY_COUNT,
+            VarbitID.DESERT_MED_COUNT,
+            VarbitID.DESERT_HARD_COUNT,
+            VarbitID.DESERT_ELITE_COUNT
+        },
+        {
+            VarbitID.FALADOR_EASY_COUNT,
+            VarbitID.FALADOR_MED_COUNT,
+            VarbitID.FALADOR_HARD_COUNT,
+            VarbitID.FALADOR_ELITE_COUNT
+        },
+        {
+            VarbitID.FREMENNIK_EASY_COUNT,
+            VarbitID.FREMENNIK_MED_COUNT,
+            VarbitID.FREMENNIK_HARD_COUNT,
+            VarbitID.FREMENNIK_ELITE_COUNT
+        },
+        {
+            VarbitID.KANDARIN_EASY_COUNT,
+            VarbitID.KANDARIN_MED_COUNT,
+            VarbitID.KANDARIN_HARD_COUNT,
+            VarbitID.KANDARIN_ELITE_COUNT
+        },
+        {
+            VarbitID.KARAMJA_EASY_COUNT,
+            VarbitID.KARAMJA_MED_COUNT,
+            VarbitID.KARAMJA_HARD_COUNT,
+            VarbitID.KARAMJA_ELITE_COUNT
+        },
+        {
+            VarbitID.KOUREND_EASY_COUNT,
+            VarbitID.KOUREND_MED_COUNT,
+            VarbitID.KOUREND_HARD_COUNT,
+            VarbitID.KOUREND_ELITE_COUNT
+        },
+        {
+            VarbitID.LUMBRIDGE_EASY_COUNT,
+            VarbitID.LUMBRIDGE_MED_COUNT,
+            VarbitID.LUMBRIDGE_HARD_COUNT,
+            VarbitID.LUMBRIDGE_ELITE_COUNT
+        },
+        {
+            VarbitID.MORYTANIA_EASY_COUNT,
+            VarbitID.MORYTANIA_MED_COUNT,
+            VarbitID.MORYTANIA_HARD_COUNT,
+            VarbitID.MORYTANIA_ELITE_COUNT
+        },
+        {
+            VarbitID.VARROCK_EASY_COUNT,
+            VarbitID.VARROCK_MED_COUNT,
+            VarbitID.VARROCK_HARD_COUNT,
+            VarbitID.VARROCK_ELITE_COUNT
+        },
+        {
+            VarbitID.WESTERN_EASY_COUNT,
+            VarbitID.WESTERN_MED_COUNT,
+            VarbitID.WESTERN_HARD_COUNT,
+            VarbitID.WESTERN_ELITE_COUNT
+        },
+        {
+            VarbitID.WILDERNESS_EASY_COUNT,
+            VarbitID.WILDERNESS_MED_COUNT,
+            VarbitID.WILDERNESS_HARD_COUNT,
+            VarbitID.WILDERNESS_ELITE_COUNT
+        },
     };
 
     // Normalised title text from the diary journal widget — order matches DIARY_DEFINITIONS
     private static final String[] DIARY_WIDGET_TITLES = {
-        "ARDOUGNE_AREA_TASKS", "DESERT_TASKS", "FALADOR_AREA_TASKS",
-        "FREMENNIK_TASKS", "KANDARIN_TASKS", "KARAMJA_AREA_TASKS",
-        "KOUREND_&_KEBOS_TASKS", "LUMBRIDGE_&_DRAYNOR_TASKS", "MORYTANIA_TASKS",
-        "VARROCK_TASKS", "WESTERN_AREA_TASKS", "WILDERNESS_AREA_TASKS",
+        "ARDOUGNE_AREA_TASKS",
+        "DESERT_TASKS",
+        "FALADOR_AREA_TASKS",
+        "FREMENNIK_TASKS",
+        "KANDARIN_TASKS",
+        "KARAMJA_AREA_TASKS",
+        "KOUREND_&_KEBOS_TASKS",
+        "LUMBRIDGE_&_DRAYNOR_TASKS",
+        "MORYTANIA_TASKS",
+        "VARROCK_TASKS",
+        "WESTERN_AREA_TASKS",
+        "WILDERNESS_AREA_TASKS",
     };
 
     // Karamja individual task varbits (legacy per-task varbits, Easy/Medium/Hard only)
@@ -204,7 +345,18 @@ public class CharacterStateExporterPlugin extends Plugin
         "Enter the TzHaar Fight Cave",
         "Kill a Jogre in Pothole Dungeon",
     };
-    private static final int[] KARAMJA_EASY_TASK_VARBITS = {3566, 3567, 3568, 3569, 3570, 3571, 3572, 3573, 3574, 3575};
+    private static final int[] KARAMJA_EASY_TASK_VARBITS = {
+        VarbitID.ATJUN_EASY_BANANA,
+        VarbitID.ATJUN_EASY_SWING,
+        VarbitID.ATJUN_EASY_GOLD,
+        VarbitID.ATJUN_EASY_BOAT_SARIM,
+        VarbitID.ATJUN_EASY_BOAT_ARDY,
+        VarbitID.ATJUN_EASY_CAIRN,
+        VarbitID.ATJUN_EASY_FISHING,
+        VarbitID.ATJUN_EASY_SEAWEED,
+        VarbitID.ATJUN_EASY_TZHAAR,
+        VarbitID.ATJUN_EASY_JOGRE,
+    };
 
     private static final String[] KARAMJA_MEDIUM_TASK_NAMES = {
         "Claim a ticket from the Agility Arena in Brimhaven",
@@ -228,8 +380,25 @@ public class CharacterStateExporterPlugin extends Plugin
         "Charter a ship from the shipyard in the far east of Karamja",
     };
     private static final int[] KARAMJA_MEDIUM_TASK_VARBITS = {
-        3579, 3580, 3581, 3582, 3583, 3584, 3585, 3586, 3587, 3588,
-        3589, 3590, 3591, 3592, 3593, 3594, 3595, 3596, 3597,
+        VarbitID.ATJUN_MED_AGILITY,
+        VarbitID.ATJUN_MED_VOLCANO,
+        VarbitID.ATJUN_MED_CRANDOR,
+        VarbitID.ATJUN_MED_CART,
+        VarbitID.ATJUN_MED_CLEANUP,
+        VarbitID.ATJUN_MED_SPIDER,
+        VarbitID.ATJUN_MED_TOPAZ,
+        VarbitID.ATJUN_MED_TEAK,
+        VarbitID.ATJUN_MED_MAHOGANY,
+        VarbitID.ATJUN_MED_KARAMBWAN,
+        VarbitID.ATJUN_MED_MACHETTE,
+        VarbitID.ATJUN_MED_GLIDER,
+        VarbitID.ATJUN_MED_FARMING,
+        VarbitID.ATJUN_MED_GRAAHK,
+        VarbitID.ATJUN_MED_SHILO_VINES,
+        VarbitID.ATJUN_MED_SHILO_LAVA,
+        VarbitID.ATJUN_MED_SHILO_STAIRS,
+        VarbitID.ATJUN_MED_KHAZARD,
+        VarbitID.ATJUN_MED_CHARTER,
     };
 
     private static final String[] KARAMJA_HARD_TASK_NAMES = {
@@ -244,7 +413,18 @@ public class CharacterStateExporterPlugin extends Plugin
         "Be assigned a Slayer task by Duradel in Shilo Village",
         "Kill a metal dragon in Brimhaven Dungeon",
     };
-    private static final int[] KARAMJA_HARD_TASK_VARBITS = {3600, 3601, 3602, 3603, 3604, 3605, 3606, 3607, 3608, 3609};
+    private static final int[] KARAMJA_HARD_TASK_VARBITS = {
+        VarbitID.ATJUN_HARD_FIGHTPITS,
+        VarbitID.ATJUN_HARD_FIGHTCAVE,
+        VarbitID.ATJUN_HARD_OOMLIE,
+        VarbitID.ATJUN_HARD_NATURE,
+        VarbitID.ATJUN_HARD_KARAMBWAN,
+        VarbitID.ATJUN_HARD_DEATHWING,
+        VarbitID.ATJUN_HARD_XBOW,
+        VarbitID.ATJUN_HARD_PALM,
+        VarbitID.ATJUN_HARD_DURADEL,
+        VarbitID.ATJUN_HARD_DRAGON,
+    };
 
     // Combat achievement struct param IDs
     private static final int CA_PARAM_ID = 1306;
@@ -992,15 +1172,24 @@ public class CharacterStateExporterPlugin extends Plugin
                 boolean tierComplete = client.getVarbitValue(completionVarbit) == 1;
                 int tasksDone = client.getVarbitValue(DIARY_COUNT_VARBITS[areaIdx][t]);
 
+                List<Map<String, Object>> karamjaTasks = null;
+                if (isKaramja && t < 3)
+                {
+                    // The legacy Karamja varbits are already 1 while a tier is in progress,
+                    // so work out completion from the individual tasks instead
+                    karamjaTasks = buildKaramjaTaskList(t);
+                    tierComplete = karamjaTasks.stream().allMatch(task -> Boolean.TRUE.equals(task.get("complete")));
+                }
+
                 Map<String, Object> tierData = new LinkedHashMap<>();
                 tierData.put("complete", tierComplete);
                 tierData.put("tasks_done", tasksDone);
 
                 // Add named tasks if available
-                if (isKaramja && t < 3)
+                if (karamjaTasks != null)
                 {
                     // Karamja Easy/Medium/Hard have individual per-task varbits
-                    tierData.put("tasks", buildKaramjaTaskList(t));
+                    tierData.put("tasks", karamjaTasks);
                 }
                 else if (widgetAreaData != null && widgetAreaData.containsKey(tierName))
                 {
@@ -1056,7 +1245,11 @@ public class CharacterStateExporterPlugin extends Plugin
         List<Map<String, Object>> tasks = new ArrayList<>();
         for (int i = 0; i < names.length; i++)
         {
-            boolean complete = client.getVarbitValue(varbits[i]) > 0;
+            // Bananas, seaweed and palm leaves count up to 5
+            int required = varbits[i] == VarbitID.ATJUN_EASY_BANANA
+                || varbits[i] == VarbitID.ATJUN_EASY_SEAWEED
+                || varbits[i] == VarbitID.ATJUN_HARD_PALM ? 5 : 1;
+            boolean complete = client.getVarbitValue(varbits[i]) >= required;
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("name", names[i]);
             row.put("complete", complete);
