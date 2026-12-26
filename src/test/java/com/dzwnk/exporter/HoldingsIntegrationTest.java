@@ -39,6 +39,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
 import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JToggleButton;
 import javax.swing.JComboBox;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Client;
@@ -494,6 +496,119 @@ public class HoldingsIntegrationTest
     }
 
     @Test
+    public void sharedStorageOnlyCountsForGroupAccounts() throws Exception
+    {
+        CharacterStateExporterPanel[] view = new CharacterStateExporterPanel[1];
+        SwingUtilities.invokeAndWait(() ->
+        {
+            view[0] = new CharacterStateExporterPanel(() -> {});
+            view[0].setAccount("Example", folder.getRoot().toPath());
+        });
+        CharacterStateExporterPanel panel = view[0];
+        java.util.Set<String> enabled = java.util.Set.of("bank", "group_storage");
+        for (boolean group : new boolean[]{false, true})
+        {
+            panel.setGroupIronman(group);
+            panel.beginExport(enabled);
+            panel.markExported("bank");
+            panel.markUnavailable("group_storage", "Open first", "Shared storage");
+            panel.finishExport();
+            SwingUtilities.invokeAndWait(() ->
+            {
+                assertNotNull(label(panel, group ? "No data yet" : "Not applicable"));
+                assertTrue(label(panel, "Manual only").getToolTipText().contains(group ? "1 of 2" : "1 of 1"));
+            });
+        }
+    }
+
+    @Test
+    public void tallSidebarKeepsExpandedSectionsAtTheirNaturalHeight() throws Exception
+    {
+        SwingUtilities.invokeAndWait(() ->
+        {
+            CharacterStateExporterPanel panel = new CharacterStateExporterPanel(() -> {});
+            for (String section : List.of("", "Items & Storage", "Additional Data", "Files & Tools"))
+            {
+                if (!section.isEmpty()) click(panel, section);
+                panel.setSize(225, panel.getPreferredSize().height + 900);
+                panel.doLayout();
+                for (java.awt.Component child : panel.getComponents())
+                {
+                    if (child instanceof javax.swing.JPanel && child.isVisible())
+                    {
+                        assertEquals(section, child.getPreferredSize().height, child.getHeight());
+                    }
+                }
+            }
+        });
+    }
+
+    @Test
+    public void sidebarSeparatesOldFilesFromCurrentResultsAndResetsOnHop() throws Exception
+    {
+        Path dir = folder.getRoot().toPath();
+        Files.writeString(dir.resolve("bank.json"), "{}");
+        java.util.concurrent.atomic.AtomicInteger requests = new java.util.concurrent.atomic.AtomicInteger();
+        CharacterStateExporterPanel[] view = new CharacterStateExporterPanel[1];
+        SwingUtilities.invokeAndWait(() ->
+        {
+            view[0] = new CharacterStateExporterPanel(requests::incrementAndGet);
+            click(view[0], "Export All Data");
+            assertEquals(0, requests.get());
+            view[0].setAccount("Example", dir);
+        });
+        CharacterStateExporterPanel panel = view[0];
+        SwingUtilities.invokeAndWait(() ->
+        {
+            assertEquals(List.of("Character & Progress", "Items & Storage", "Additional Data", "Files & Tools"),
+                components(panel).filter(JToggleButton.class::isInstance)
+                .map(JToggleButton.class::cast).filter(JToggleButton::isSelected)
+                .map(JToggleButton::getActionCommand).collect(java.util.stream.Collectors.toList()));
+            click(panel, "Items & Storage");
+            click(panel, "Items & Storage");
+            assertTrue(label(panel, "Previous").getToolTipText().contains("File saved"));
+            assertEquals(0, requests.get());
+            click(panel, "Export All Data");
+            assertEquals(1, requests.get());
+            panel.beginExport(java.util.Set.of("bank", "inventory", "equipment"));
+            panel.markUnavailable("bank", "Open first", "Open the bank");
+            panel.markExported("inventory");
+            panel.markChecked("equipment");
+            panel.finishExport();
+        });
+        SwingUtilities.invokeAndWait(() ->
+        {
+            assertTrue(label(panel, "Previous").getToolTipText().contains("Open the bank"));
+            assertTrue(label(panel, "Manual only").getToolTipText().contains("2 of 3"));
+            assertFalse(java.util.Arrays.stream(panel.getComponents()).filter(JLabel.class::isInstance)
+                .map(JLabel.class::cast).anyMatch(l -> l.isVisible() && l.getText().contains("checked")));
+            assertNotNull(label(panel, "Off"));
+            assertNotNull(label(panel, "Saved"));
+            assertNotNull(label(panel, "Checked"));
+            panel.markFailed("inventory", "Locked file");
+        });
+        SwingUtilities.invokeAndWait(() ->
+        {
+            assertTrue(label(panel, "1 file failed to save").isVisible());
+            assertEquals("Locked file", label(panel, "Failed").getToolTipText());
+            panel.setSchedule(null);
+        });
+        SwingUtilities.invokeAndWait(() ->
+        {
+            assertNotNull(label(panel, "No export this login"));
+            assertFalse(find(panel, JButton.class).isEnabled());
+            panel.setSchedule("Manual only");
+        });
+        SwingUtilities.invokeAndWait(() -> assertTrue(find(panel, JButton.class).isEnabled()));
+    }
+
+    private static JLabel label(CharacterStateExporterPanel panel, String text)
+    {
+        return components(panel).filter(JLabel.class::isInstance).map(JLabel.class::cast)
+            .filter(label -> text.equals(label.getText())).findFirst().orElseThrow(() -> new AssertionError(text));
+    }
+
+    @Test
     public void pathButtonsCopyOnlyAfterClickAndKeepSelectionAcrossWrites() throws Exception
     {
         Path dir = folder.getRoot().toPath();
@@ -508,6 +623,16 @@ public class HoldingsIntegrationTest
         });
         SwingUtilities.invokeAndWait(() ->
         {
+            assertTrue(find(view[0], JComboBox.class).getParent().isVisible());
+            components(view[0]).filter(c -> c instanceof JButton || c instanceof JToggleButton || c instanceof JComboBox)
+                .forEach(control ->
+                {
+                    java.awt.Color fill = control.getBackground();
+                    assertTrue(fill.getRed() > fill.getGreen() && fill.getGreen() > fill.getBlue());
+                    double fg = luminance(control.getForeground());
+                    double bg = luminance(fill);
+                    assertTrue((Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05) >= 4.5);
+                });
             JComboBox<?> picker = find(view[0], JComboBox.class);
             picker.setSelectedItem(manifest.getFileName().toString());
             assertEquals(2, picker.getItemCount());
@@ -519,26 +644,50 @@ public class HoldingsIntegrationTest
             assertTrue(copies.isEmpty());
             click(view[0], "Copy Folder Path");
             click(view[0], "Copy File Path");
-            assertEquals(List.of(dir.toString(), manifest.toString()), copies);
+            click(view[0], "Copy Item File Path");
+            assertEquals(List.of(dir.toString(), manifest.toString(), dir.resolve("holdings.json").toString()), copies);
+            assertEquals("manifest.json", find(view[0], JComboBox.class).getSelectedItem());
             view[0].clearAccount();
         });
         SwingUtilities.invokeAndWait(() ->
         {
             assertEquals(0, find(view[0], JComboBox.class).getItemCount());
-            assertEquals(2, copies.size());
+            assertEquals(3, copies.size());
         });
+    }
+
+    private static double luminance(java.awt.Color color)
+    {
+        float[] rgb = color.getRGBColorComponents(null);
+        double result = 0;
+        double[] weights = {0.2126, 0.7152, 0.0722};
+        for (int i = 0; i < rgb.length; i++)
+        {
+            double value = rgb[i];
+            result += weights[i] * (value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4));
+        }
+        return result;
+    }
+
+    private static java.util.stream.Stream<java.awt.Component> components(java.awt.Container root)
+    {
+        return java.util.Arrays.stream(root.getComponents()).flatMap(component ->
+            component instanceof javax.swing.JPanel
+                ? java.util.stream.Stream.concat(java.util.stream.Stream.of(component), components((java.awt.Container) component))
+                : java.util.stream.Stream.of(component));
     }
 
     private static <T> T find(CharacterStateExporterPanel panel, Class<T> type)
     {
-        return java.util.Arrays.stream(panel.getComponents()).filter(type::isInstance)
+        return components(panel).filter(type::isInstance)
             .map(type::cast).findFirst().orElseThrow();
     }
 
     private static void click(CharacterStateExporterPanel panel, String text)
     {
-        java.util.Arrays.stream(panel.getComponents()).filter(JButton.class::isInstance)
-            .map(JButton.class::cast).filter(b -> text.equals(b.getText())).findFirst().orElseThrow().doClick(0);
+        components(panel).filter(javax.swing.AbstractButton.class::isInstance)
+            .map(javax.swing.AbstractButton.class::cast).filter(b -> text.equals(b.getActionCommand()))
+            .findFirst().orElseThrow().doClick(0);
     }
 
     private void changed(int bit, int varp)
@@ -931,7 +1080,7 @@ public class HoldingsIntegrationTest
         SwingUtilities.invokeAndWait(() -> {
             javax.swing.JLabel label = extraSummary(view[0]);
             assertTrue(label.isVisible());
-            assertEquals("2/4 extra sources observed", label.getText());
+            assertEquals("Sources with data: 2 of 4", label.getText());
             assertTrue(label.getToolTipText().contains("Visit Miscellania"));
             assertTrue(label.getToolTipText().contains("house · pending"));
         });
@@ -942,15 +1091,9 @@ public class HoldingsIntegrationTest
 
     private static javax.swing.JLabel extraSummary(CharacterStateExporterPanel view)
     {
-        for (java.awt.Component component : view.getComponents())
-        {
-            if (component instanceof javax.swing.JLabel
-                && ((javax.swing.JLabel) component).getText().endsWith("extra sources observed"))
-            {
-                return (javax.swing.JLabel) component;
-            }
-        }
-        throw new AssertionError("No source summary");
+        return components(view).filter(JLabel.class::isInstance).map(JLabel.class::cast)
+            .filter(label -> label.getText().startsWith("Sources with data:"))
+            .findFirst().orElseThrow(() -> new AssertionError("No source summary"));
     }
 
     @Test

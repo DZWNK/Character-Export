@@ -1,6 +1,6 @@
 # Permanent unlocks v1
 
-Enable **Export permanent unlocks** to write unlocks.json during a manual or scheduled export on a normal world. The file is a
+Enable **Additional Data → Permanent unlocks** to write unlocks.json during a manual or scheduled export on a normal world. The file is a
 partial list. Disabling leaves the previous snapshot on disk. Use the overview
 to check login and freshness.
 

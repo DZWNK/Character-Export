@@ -40,7 +40,7 @@ open an interface, retrieve unseen pages or obtain inaccessible data.
 
 To refresh holdings, enable bank, equipment, inventory and **Local holdings
 API**. Open the bank, wait for the PIN prompt and loading state to clear,
-then export and check **3/3 observed**. For an empty bank allow at least
+then export and check **Item snapshot: 3/3 saved**. For an empty bank allow at least
 three ticks. If a source is unavailable, its older file can remain on
 disk. Enable **Account overview** and check [status and timestamps](account-overview.md)
 before combining files. A missing observation is never proof of zero items.

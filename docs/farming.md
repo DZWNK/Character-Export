@@ -1,6 +1,6 @@
 # Farming observations v1
 
-Enable **Export farming observations**. The account file farming.json holds
+Enable **Additional Data → Farming observations**. The account file farming.json holds
 the latest readings from this login. A hop, logout or disabling clears the
 in-memory map. Old files may survive. Check the overview login before use.
 This reveals which farming areas were visited. No exact coordinates or

@@ -49,7 +49,7 @@ final class HoldingsApi
 {
     private final String loginId = UUID.randomUUID().toString();
     private final Map<ContainerKind, Observation> previous = new EnumMap<>(ContainerKind.class);
-    private volatile String status = "Holdings: waiting";
+    private volatile String status = "Saving item snapshot…";
 
     String status()
     {
@@ -58,7 +58,7 @@ final class HoldingsApi
 
     void failed()
     {
-        status = "Holdings: export failed";
+        status = "Item snapshot failed";
     }
 
     void published(Capture capture)
@@ -130,18 +130,18 @@ final class HoldingsApi
         header.put("login_id", loginId);
         header.put("capture_id", UUID.randomUUID().toString());
         header.put("captured_at", now.toString());
-        String summary = "Holdings: " + observed.size() + "/" + settings.size() + " observed";
+        String summary = "Item snapshot: " + observed.size() + "/" + settings.size() + " saved";
         if (settings.isEmpty())
         {
-            summary = "Holdings: exports off";
+            summary = "Item exports off";
         }
         else if (settings.contains(BANK) && !visible)
         {
-            summary = "Holdings: open bank";
+            summary = "Open bank and export again";
         }
         else if (settings.contains(BANK) && !observed.contains(BANK))
         {
-            summary = "Holdings: loading bank";
+            summary = "Bank loading. Export again.";
         }
         return new Capture(header, index, sections, summary);
     }

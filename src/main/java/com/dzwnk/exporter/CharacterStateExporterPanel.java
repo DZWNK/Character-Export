@@ -40,8 +40,8 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
@@ -50,12 +50,14 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.ui.ColorScheme;
+import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 
 @Slf4j
@@ -63,7 +65,7 @@ class CharacterStateExporterPanel extends PluginPanel
 {
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("h:mm:ss a");
     private static final DateTimeFormatter DATE_TIME_FMT = DateTimeFormatter.ofPattern("MMM d, h:mm:ss a");
-    private static final int BUTTON_WIDTH = 170;
+    private static final int BUTTON_WIDTH = 192;
     private static final String[] DATASET_FILES = {
         "bank.json", "potion_storage.json", "character.json", "diaries.json", "quests.json",
         "inventory.json", "equipment.json", "seed_vault.json", "combat_achievements.json", "collection_log.json", "group_storage.json", "looting_bag.json", "rune_pouch.json"
@@ -74,51 +76,84 @@ class CharacterStateExporterPanel extends PluginPanel
         "inventory", "equipment", "seed_vault", "combat_achievements", "collection_log", "group_storage", "looting_bag", "rune_pouch"
     };
     private static final String[] DATASET_LABELS = {
-        "Bank", "Potions", "Stats", "Diaries", "Quests",
+        "Bank", "Potion Storage", "Stats", "Diaries", "Quests",
         "Inventory", "Equipment", "Seed Vault", "Combat Tasks", "Collection Log", "Group Storage", "Looting Bag", "Rune Pouch"
     };
     private static final String[] DATASET_HINTS = {
         "Log in", "Log in", "Log in", "Log in", "Log in",
         "Log in", "Log in", "Log in", "Log in", "Log in", "Log in", "Log in", "Log in"
     };
+    private static final String GROUP_HINT = "Open shared Group Ironman storage at a bank before exporting.";
     private static final String[] DATASET_READY_HINTS = {
-        "Open bank",
-        "Open potion storage",
-        "Export All Data",
-        "Export All Data",
-        "Export All Data",
-        "Export All Data",
-        "Export All Data",
-        "Open vault",
-        "Export All Data",
-        "Open log",
-        "Open storage", "Open bag", "Export All Data"
+        "Open your bank and let it load before exporting.",
+        "Open Potion Storage from your bank before exporting.",
+        "Export to save your levels and XP.",
+        "Open a diary before exporting to include available task names.",
+        "Export to save your quest progress.",
+        "Export to save the items you are carrying.",
+        "Export to save the gear you are wearing.",
+        "Open the seed vault at the Farming Guild before exporting.",
+        "Export to save your combat achievement progress.",
+        "Browse collection log pages in game before exporting.",
+        GROUP_HINT,
+        "Open your looting bag before exporting.",
+        "Export to save the runes in your pouch."
     };
+
+    private static final Set<String> PROGRESS = Set.of("character", "quests", "diaries", "combat_achievements", "collection_log");
+    // Parchment, edges and ink from the sidebar scroll.
+    private static final Color PARCHMENT = new Color(251, 210, 148);
+    private static final Color CREAM = new Color(255, 241, 211);
+    private static final Color AMBER = new Color(212, 159, 85);
+    private static final Color INK = new Color(57, 29, 2);
+    private static final Color LEATHER = new Color(87, 53, 11);
+    private static final Color MUTED = new Color(201, 192, 177);
+    private static final Color SUCCESS = new Color(126, 207, 166);
+    private static final Color FAILURE = new Color(255, 157, 127);
+
+    private enum State
+    {
+        WAITING, PREVIOUS, OFF, INAPPLICABLE, SAVED, CHECKED, FAILED
+    }
 
     private static final class StatusRow
     {
-        private final JLabel timeLabel;
-        private final JLabel detailLabel;
+        final JLabel value;
+        State state = State.WAITING;
 
-        private StatusRow(JLabel timeLabel, JLabel detailLabel)
+        StatusRow(JLabel value)
         {
-            this.timeLabel = timeLabel;
-            this.detailLabel = detailLabel;
+            this.value = value;
+        }
+
+        void show(State next, String text, String hint)
+        {
+            state = next;
+            value.setText(text);
+            value.setForeground(next == State.FAILED ? FAILURE :
+                next == State.SAVED || next == State.CHECKED ? SUCCESS : MUTED);
+            value.setToolTipText(hint);
+            ((JPanel) value.getParent()).setToolTipText(hint);
         }
     }
 
     private final Map<String, StatusRow> statusRows = new LinkedHashMap<>();
     private final Map<String, String> datasetFiles = new LinkedHashMap<>();
-    private final JLabel directoryLabel;
-    private final JLabel accountLabel;
-    private final JLabel extrasLabel = new JLabel();
-    private Map<String, String> displayedExtras = Map.of();
-    private final JLabel scheduleLabel = new JLabel("Manual only");
-    private final JLabel holdingsLabel = new JLabel();
+    private final JLabel accountLabel = label("Not logged in", MUTED);
+    private final JLabel scheduleLabel = label("Manual only", MUTED);
+    private final JLabel summary = label("Log in to export", MUTED);
+    private final JLabel extrasLabel = label("", MUTED);
+    private final JLabel holdingsLabel = label("", MUTED);
+    private final JPanel extraRows = column();
+    private Map<String, String> displayedExtras;
     private final JComboBox<String> fileDropdown;
+    private boolean groupIronman;
+    private boolean exporting;
     private volatile Path currentOutputDir;
     private final Consumer<String> clipboard;
+    private final JButton exportButton = createCenteredButton("Export All Data");
     private final JButton copyFolder = createCenteredButton("Copy Folder Path");
+    private final JButton copyHoldings = createCenteredButton("Copy Item File Path");
     private final JButton copyFile = createCenteredButton("Copy File Path");
 
     CharacterStateExporterPanel(Runnable exportAllAction)
@@ -132,102 +167,64 @@ class CharacterStateExporterPanel extends PluginPanel
         super(false);
         this.clipboard = clipboard;
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBorder(new EmptyBorder(10, 10, 10, 10));
-
-        // Account name
-        accountLabel = new JLabel("Not logged in");
-        accountLabel.setHorizontalAlignment(JLabel.CENTER);
-        accountLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-        accountLabel.setBorder(new EmptyBorder(0, 0, 6, 0));
-        accountLabel.setAlignmentX(CENTER_ALIGNMENT);
-        accountLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, accountLabel.getPreferredSize().height + 4));
+        setBorder(new EmptyBorder(10, 6, 8, 6));
+        JLabel title = label("CHARACTER EXPORT", PARCHMENT);
+        title.setFont(FontManager.getRunescapeBoldFont());
+        add(title);
         add(accountLabel);
-        holdingsLabel.setAlignmentX(CENTER_ALIGNMENT);
-        holdingsLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-        holdingsLabel.setToolTipText("Local holdings API · enabled containers observed together in the last saved snapshot");
-        holdingsLabel.setVisible(false);
-        add(holdingsLabel);
-        scheduleLabel.setAlignmentX(CENTER_ALIGNMENT);
-        scheduleLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+        copyFolder.setToolTipText("Copy the path to this character’s local export folder.");
+        copyFile.setToolTipText("Copy the path to the selected JSON file.");
+        add(Box.createVerticalStrut(8));
+        exportButton.setFont(FontManager.getRunescapeBoldFont());
+        exportButton.setBackground(PARCHMENT);
+        exportButton.setForeground(INK);
+        exportButton.setEnabled(false);
+        exportButton.setToolTipText("Save enabled sources. Open the bank first to include your bank items.");
+        exportButton.addActionListener(e -> exportAllAction.run());
+        add(exportButton);
+        add(Box.createVerticalStrut(5));
         scheduleLabel.setVisible(false);
         add(scheduleLabel);
+        add(summary);
+        summary.setToolTipText("Expand Character & Progress and Items & Storage for individual results.");
+        holdingsLabel.setToolTipText("The item snapshot combines your enabled bank, inventory and worn gear in holdings.json.");
+        holdingsLabel.setVisible(false);
 
-        extrasLabel.setAlignmentX(CENTER_ALIGNMENT);
-        extrasLabel.setVisible(false);
-        add(extrasLabel);
+        displayExtras(Map.of());
 
-        // Status header
-        JLabel statusHeader = new JLabel("Export Status");
-        statusHeader.setHorizontalAlignment(JLabel.CENTER);
-        statusHeader.setForeground(Color.WHITE);
-        statusHeader.setBorder(new EmptyBorder(0, 0, 6, 0));
-        statusHeader.setAlignmentX(CENTER_ALIGNMENT);
-        statusHeader.setMaximumSize(new Dimension(Integer.MAX_VALUE, statusHeader.getPreferredSize().height + 4));
-        add(statusHeader);
-
-        // Dataset status rows
-        JPanel statusGrid = new JPanel();
-        statusGrid.setLayout(new BoxLayout(statusGrid, BoxLayout.Y_AXIS));
-        statusGrid.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-        statusGrid.setBorder(new EmptyBorder(8, 8, 8, 8));
-
+        JPanel progress = column();
+        JPanel items = column();
         for (int i = 0; i < DATASET_KEYS.length; i++)
         {
-            final String datasetKey = DATASET_KEYS[i];
-            final String datasetFile = DATASET_FILES[i];
-            datasetFiles.put(datasetKey, datasetFile);
-
-            JPanel row = new JPanel(new BorderLayout(8, 0));
-            row.setOpaque(false);
-
-            JLabel nameLabel = new JLabel(DATASET_LABELS[i]);
-            nameLabel.setHorizontalAlignment(JLabel.LEFT);
-            nameLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-            nameLabel.setPreferredSize(new Dimension(80, 28));
-            row.add(nameLabel, BorderLayout.WEST);
-
-            JPanel statusPanel = new JPanel();
-            statusPanel.setOpaque(false);
-            statusPanel.setLayout(new BoxLayout(statusPanel, BoxLayout.Y_AXIS));
-
-            JLabel timeLabel = new JLabel(DATASET_HINTS[i]);
-            timeLabel.setAlignmentX(CENTER_ALIGNMENT);
-            timeLabel.setHorizontalAlignment(JLabel.CENTER);
-            timeLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-            statusPanel.add(timeLabel);
-
-            JLabel detailLabel = new JLabel(" ");
-            detailLabel.setAlignmentX(CENTER_ALIGNMENT);
-            detailLabel.setHorizontalAlignment(JLabel.CENTER);
-            detailLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-            statusPanel.add(detailLabel);
-            row.add(statusPanel, BorderLayout.CENTER);
-
-            statusRows.put(datasetKey, new StatusRow(timeLabel, detailLabel));
-            statusGrid.add(row);
-            if (i < DATASET_KEYS.length - 1)
-            {
-                statusGrid.add(Box.createRigidArea(new Dimension(0, 6)));
-            }
+            String key = DATASET_KEYS[i];
+            datasetFiles.put(key, DATASET_FILES[i]);
+            JPanel group = PROGRESS.contains(key) ? progress : items;
+            JLabel value = addRow(group, DATASET_LABELS[i], DATASET_HINTS[i], MUTED, DATASET_HINTS[i]);
+            statusRows.put(key, new StatusRow(value));
         }
-
-        statusGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, statusGrid.getPreferredSize().height + 10));
-        add(statusGrid);
-        add(Box.createRigidArea(new Dimension(0, 10)));
-
-        // Buttons
-        JButton exportAllButton = createCenteredButton("Export All Data");
-        exportAllButton.addActionListener(e -> exportAllAction.run());
-        add(exportAllButton);
-
-        add(Box.createRigidArea(new Dimension(0, 6)));
-
+        items.add(holdingsLabel);
+        section("Character & Progress", progress);
+        section("Items & Storage", items);
+        section("Additional Data", extraRows);
+        JPanel tools = column();
         copyFolder.addActionListener(e -> copyPath(copyFolder, currentOutputDir));
-        add(copyFolder);
-        add(Box.createRigidArea(new Dimension(0, 10)));
+        tools.add(copyFolder);
+        tools.add(Box.createVerticalStrut(5));
+        copyHoldings.addActionListener(e ->
+        {
+            Path dir = currentOutputDir;
+            if (dir != null) copyPath(copyHoldings, dir.resolve("holdings.json"));
+        });
+        tools.add(copyHoldings);
+        tools.add(Box.createRigidArea(new Dimension(0, 10)));
 
         fileDropdown = new JComboBox<>();
         fileDropdown.setAlignmentX(CENTER_ALIGNMENT);
+        fileDropdown.setBackground(LEATHER);
+        fileDropdown.setForeground(PARCHMENT);
+        fileDropdown.setPrototypeDisplayValue("combat_achievements.json");
+        fileDropdown.addActionListener(e ->
+            fileDropdown.setToolTipText((String) fileDropdown.getSelectedItem()));
         fileDropdown.setFont(UIManager.getFont("Button.font"));
         fileDropdown.setRenderer(new DefaultListCellRenderer()
         {
@@ -235,6 +232,8 @@ class CharacterStateExporterPanel extends PluginPanel
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus)
             {
                 JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                label.setBackground(isSelected ? PARCHMENT : LEATHER);
+                label.setForeground(isSelected ? INK : PARCHMENT);
                 label.setHorizontalAlignment(JLabel.CENTER);
                 return label;
             }
@@ -244,8 +243,8 @@ class CharacterStateExporterPanel extends PluginPanel
         fileDropdown.setMinimumSize(dropdownSize);
         fileDropdown.setMaximumSize(dropdownSize);
         fileDropdown.getAccessibleContext().setAccessibleName("Export file");
-        add(fileDropdown);
-        add(Box.createRigidArea(new Dimension(0, 6)));
+        tools.add(fileDropdown);
+        tools.add(Box.createRigidArea(new Dimension(0, 6)));
         copyFile.addActionListener(e ->
         {
             Path dir = currentOutputDir;
@@ -255,39 +254,24 @@ class CharacterStateExporterPanel extends PluginPanel
                 copyPath(copyFile, dir.resolve(file));
             }
         });
-        add(copyFile);
+        tools.add(copyFile);
+        section("Files & Tools", tools);
+        add(Box.createVerticalGlue());
         refreshFileDropdown();
+    }
 
-        add(Box.createRigidArea(new Dimension(0, 12)));
+    private static JLabel label(String title, Color color)
+    {
+        JLabel label = new JLabel(title);
+        label.setForeground(color);
+        label.setAlignmentX(CENTER_ALIGNMENT);
+        return label;
+    }
 
-        // Output directory
-        JPanel dirPanel = new JPanel(new BorderLayout());
-        dirPanel.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-        dirPanel.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, ColorScheme.MEDIUM_GRAY_COLOR),
-            new EmptyBorder(8, 8, 8, 8)
-        ));
-
-        JLabel dirTitle = new JLabel("Output folder:");
-        dirTitle.setHorizontalAlignment(JLabel.CENTER);
-        dirTitle.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-        dirPanel.add(dirTitle, BorderLayout.NORTH);
-
-        directoryLabel = new JLabel("character-exporter/");
-        directoryLabel.setHorizontalAlignment(JLabel.CENTER);
-        directoryLabel.setForeground(Color.WHITE);
-        directoryLabel.setBorder(new EmptyBorder(4, 0, 0, 0));
-        dirPanel.add(directoryLabel, BorderLayout.CENTER);
-
-        dirPanel.setAlignmentX(CENTER_ALIGNMENT);
-        dirPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, dirPanel.getPreferredSize().height + 20));
-        add(dirPanel);
-        add(Box.createRigidArea(new Dimension(0, 10)));
-
-        // Notes — export trigger guide and collection log caveat.
-        // getMaximumSize() is overridden so BoxLayout never expands the panel
-        // beyond its actual content height.
-        JPanel notesPanel = new JPanel(new BorderLayout())
+    private static JPanel column()
+    {
+        // Keep rows at their natural height even in a maximized RuneLite window.
+        JPanel panel = new JPanel()
         {
             @Override
             public Dimension getMaximumSize()
@@ -295,23 +279,65 @@ class CharacterStateExporterPanel extends PluginPanel
                 return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
             }
         };
-        notesPanel.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-        notesPanel.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, ColorScheme.MEDIUM_GRAY_COLOR),
-            new EmptyBorder(8, 8, 8, 8)
-        ));
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+        panel.setBorder(new EmptyBorder(5, 4, 5, 4));
+        panel.setAlignmentX(CENTER_ALIGNMENT);
+        return panel;
+    }
 
-        JLabel notesLabel = new JLabel(
-            "<html>"
-                + "Export All Data saves enabled sources. Open your bank first for current holdings.<br><br>"
-                + "Use Export frequency in settings to schedule snapshots. Unavailable sources may retain older files."
-                + "</html>"
-        );
-        notesLabel.setHorizontalAlignment(JLabel.LEFT);
-        notesLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-        notesPanel.add(notesLabel, BorderLayout.NORTH);
-        notesPanel.setAlignmentX(CENTER_ALIGNMENT);
-        add(notesPanel);
+    private static JLabel addRow(JPanel group, String title, String text, Color color, String hint)
+    {
+        JPanel row = new JPanel(new BorderLayout(4, 0));
+        row.setOpaque(false);
+        row.setBorder(new EmptyBorder(4, 1, 4, 1));
+        row.setToolTipText(hint);
+        JLabel name = label(title, Color.WHITE);
+        row.add(name, BorderLayout.CENTER);
+        JLabel value = label(text, color);
+        value.setToolTipText(hint);
+        row.add(value, BorderLayout.EAST);
+        group.add(row);
+        return value;
+    }
+
+    private void section(String title, JPanel body)
+    {
+        add(Box.createVerticalStrut(6));
+        JToggleButton toggle = new JToggleButton("−  " + title, true);
+        toggle.setActionCommand(title);
+        toggle.setFont(FontManager.getRunescapeBoldFont());
+        toggle.setForeground(CREAM);
+        toggle.setBackground(LEATHER);
+        toggle.setToolTipText("Show or hide " + title + ". Export settings stay the same.");
+        toggle.setHorizontalAlignment(JButton.LEFT);
+        toggle.setAlignmentX(CENTER_ALIGNMENT);
+        toggle.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        toggle.setPreferredSize(new Dimension(BUTTON_WIDTH, 30));
+        toggle.getAccessibleContext().setAccessibleName(title);
+        toggle.addItemListener(e ->
+        {
+            body.setVisible(toggle.isSelected());
+            toggle.setText((toggle.isSelected() ? "−  " : "+  ") + title);
+            revalidate();
+            repaint();
+        });
+        add(toggle);
+        add(body);
+    }
+
+    private static JButton createCenteredButton(String text)
+    {
+        JButton button = new JButton(text);
+        button.setActionCommand(text);
+        button.setBackground(AMBER);
+        button.setForeground(INK);
+        button.setAlignmentX(CENTER_ALIGNMENT);
+        Dimension size = new Dimension(BUTTON_WIDTH, 30);
+        button.setPreferredSize(size);
+        button.setMinimumSize(size);
+        button.setMaximumSize(size);
+        return button;
     }
 
     void setAccount(String playerName, Path outputDir)
@@ -319,33 +345,92 @@ class CharacterStateExporterPanel extends PluginPanel
         currentOutputDir = outputDir;
         SwingUtilities.invokeLater(() ->
         {
-            displayExtras(Map.of());
+            if (!java.util.Objects.equals(currentOutputDir, outputDir)) return;
             accountLabel.setText(playerName);
-            accountLabel.setForeground(Color.WHITE);
-            directoryLabel.setText("character-exporter/" + playerName + "/");
-            for (int i = 0; i < DATASET_KEYS.length; i++)
-            {
-                StatusRow row = statusRows.get(DATASET_KEYS[i]);
-                if (row != null && !hasExistingDatasetFile(DATASET_KEYS[i]))
-                {
-                    row.timeLabel.setText(DATASET_READY_HINTS[i]);
-                    row.timeLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-                    row.timeLabel.setToolTipText(null);
-                    row.detailLabel.setText(" ");
-                    row.detailLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-                    row.detailLabel.setToolTipText(null);
-                }
-            }
+            accountLabel.setToolTipText(outputDir == null ? null : outputDir.toString());
+            exportButton.setEnabled(outputDir != null);
+            scheduleLabel.setVisible(false);
+            holdingsLabel.setVisible(false);
+            resetRows(outputDir);
             refreshFileDropdown();
         });
     }
 
-    void setSchedule(String summary)
+    void clearAccount()
+    {
+        setAccount("Not logged in", null);
+    }
+
+    private void resetRows(Path dir)
+    {
+        exporting = false;
+        displayExtras(Map.of());
+        for (int i = 0; i < DATASET_KEYS.length; i++)
+        {
+            if (dir == null) statusRows.get(DATASET_KEYS[i]).show(State.WAITING, "Log in", "Log in to export");
+            else showPreviousOrHint(DATASET_KEYS[i], "No data yet", DATASET_READY_HINTS[i]);
+        }
+        scheduleLabel.setToolTipText(null);
+        summary.setVisible(true);
+        summary.setForeground(MUTED);
+        summary.setText(dir == null ? "Log in to export" : "No export this login");
+    }
+
+    void setGroupIronman(boolean applicable)
     {
         SwingUtilities.invokeLater(() ->
         {
-            scheduleLabel.setVisible(summary != null);
-            scheduleLabel.setText(summary);
+            groupIronman = applicable;
+            StatusRow row = statusRows.get("group_storage");
+            if (row.state == State.OFF) return;
+            if (!applicable || row.state == State.INAPPLICABLE)
+            {
+                showPreviousOrHint("group_storage", "No data yet", GROUP_HINT);
+            }
+        });
+    }
+
+    private void showPreviousOrHint(String key, String fallback, String hint)
+    {
+        StatusRow row = statusRows.get(key);
+        if ("group_storage".equals(key) && !groupIronman)
+        {
+            row.show(State.INAPPLICABLE, "Not applicable", "Shared storage is only available to Group Ironman accounts.");
+            return;
+        }
+        Path dir = currentOutputDir;
+        if (dir != null)
+        {
+            Path file = dir.resolve(datasetFiles.get(key));
+            if (Files.isRegularFile(file))
+            {
+                try
+                {
+                    Instant saved = Files.getLastModifiedTime(file).toInstant();
+                    row.show(State.PREVIOUS, "Previous", formatStatusTooltip(saved, "File saved") + " · " + hint);
+                    return;
+                }
+                catch (IOException ignored)
+                {
+                    // The file can disappear between the directory check and the timestamp read.
+                }
+            }
+        }
+        row.show(State.WAITING, fallback, hint);
+    }
+
+    void setSchedule(String text)
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            scheduleLabel.setVisible(text != null);
+            scheduleLabel.setText(text == null ? "" : text);
+            if (text == null)
+            {
+                resetRows(currentOutputDir);
+                exportButton.setEnabled(false);
+            }
+            else if (currentOutputDir != null && !exporting) exportButton.setEnabled(true);
         });
     }
 
@@ -353,7 +438,7 @@ class CharacterStateExporterPanel extends PluginPanel
     {
         SwingUtilities.invokeLater(() ->
         {
-            holdingsLabel.setText(status);
+            holdingsLabel.setText(status == null ? "" : status);
             holdingsLabel.setVisible(status != null);
             refreshFileDropdown();
         });
@@ -369,9 +454,17 @@ class CharacterStateExporterPanel extends PluginPanel
 
     private void displayExtras(Map<String, String> statuses)
     {
-        if (displayedExtras.equals(statuses)) return;
+        if (statuses.equals(displayedExtras)) return;
         displayedExtras = statuses;
         extrasLabel.setVisible(!statuses.isEmpty());
+        extraRows.removeAll();
+        extraRows.add(extrasLabel);
+        if (statuses.isEmpty())
+        {
+            JLabel empty = label("No optional results yet", MUTED);
+            empty.setToolTipText("Enable Account overview and any optional sources you want, then export.");
+            extraRows.add(empty);
+        }
         int observed = 0;
         StringBuilder text = new StringBuilder("<html>Optional account sources<br>");
         for (OptionalDataset dataset : OptionalDataset.ALL)
@@ -379,162 +472,123 @@ class CharacterStateExporterPanel extends PluginPanel
             String status = statuses.get(dataset.key);
             if (status == null) continue;
             if ("observed".equals(status) || "partial".equals(status)) observed++;
+            Color color = "failed".equals(status) ? FAILURE : "observed".equals(status) ? SUCCESS : MUTED;
+            String name = dataset.key.replace('_', ' ');
+            addRow(extraRows, Character.toUpperCase(name.charAt(0)) + name.substring(1),
+                Character.toUpperCase(status.charAt(0)) + status.substring(1), color,
+                "partial".equals(status) ? "Only some details were observed. " + dataset.hint : dataset.hint);
             text.append("<br>").append(dataset.key.replace('_', ' ')).append(" · ").append(status);
             if ("unknown".equals(status)) text.append("<br>").append(dataset.hint);
         }
-        extrasLabel.setText(observed + "/" + statuses.size() + " extra sources observed");
+        extraRows.revalidate();
+        extraRows.repaint();
+        extrasLabel.setText("Sources with data: " + observed + " of " + statuses.size());
         extrasLabel.setForeground(statuses.containsValue("failed") ? Color.ORANGE : ColorScheme.LIGHT_GRAY_COLOR);
         extrasLabel.setToolTipText(text.append("<br><br>Partial sources have limited coverage.</html>").toString());
     }
 
-    void clearAccount()
+    void beginExport(Set<String> enabled)
     {
-        currentOutputDir = null;
         SwingUtilities.invokeLater(() ->
         {
-            displayExtras(Map.of());
-            accountLabel.setText("Not logged in");
-            accountLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-            directoryLabel.setText("character-exporter/");
+            exporting = true;
+            summary.setVisible(true);
+            summary.setText("Exporting…");
+            summary.setForeground(PARCHMENT);
+            exportButton.setEnabled(false);
             for (int i = 0; i < DATASET_KEYS.length; i++)
             {
-                StatusRow row = statusRows.get(DATASET_KEYS[i]);
-                if (row != null)
-                {
-                    row.timeLabel.setText(DATASET_HINTS[i]);
-                    row.timeLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-                    row.timeLabel.setToolTipText(null);
-                    row.detailLabel.setText(" ");
-                    row.detailLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-                }
+                String key = DATASET_KEYS[i];
+                StatusRow row = statusRows.get(key);
+                if (!enabled.contains(key)) row.show(State.OFF, "Off", "Disabled in Character Export settings");
+                else showPreviousOrHint(key, "No data yet", DATASET_READY_HINTS[i]);
             }
+        });
+    }
+
+    void finishExport()
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            exporting = false;
+            exportButton.setEnabled(currentOutputDir != null);
             refreshFileDropdown();
+            updateSummary();
         });
     }
 
-    void markExported(String datasetKey)
+    private void updateSummary()
     {
-        String time = formatStatusTime(Instant.now());
-        String tooltip = formatStatusTooltip(Instant.now(), "Updated");
-        SwingUtilities.invokeLater(() ->
+        int checked = 0;
+        int failed = 0;
+        int enabled = 0;
+        for (StatusRow row : statusRows.values())
         {
-            setRowState(datasetKey, time, "Updated", Color.GREEN, tooltip);
-            refreshFileDropdown();
-        });
-    }
-
-    void markChecked(String datasetKey)
-    {
-        String time = formatStatusTime(Instant.now());
-        String tooltip = formatStatusTooltip(Instant.now(), "Checked");
-        SwingUtilities.invokeLater(() ->
+            if (row.state == State.OFF || row.state == State.INAPPLICABLE) continue;
+            enabled++;
+            if (row.state == State.CHECKED || row.state == State.SAVED) checked++;
+            if (row.state == State.FAILED) failed++;
+        }
+        scheduleLabel.setToolTipText(enabled == 0 ? "No core exports enabled." :
+            "<html>" + checked + " of " + enabled + " enabled core files saved or checked.<br>"
+            + "Includes Character &amp; Progress and Items &amp; Storage.<br>"
+            + "Older or unavailable files are listed below.</html>");
+        // Keep routine counts out of the header. Only surface problems that need attention.
+        summary.setVisible(failed > 0);
+        if (failed == 0)
         {
-            setRowState(datasetKey, time, "Up to date", Color.GREEN, tooltip);
-        });
-    }
-
-    void markUnavailable(String datasetKey, String detail, String tooltip)
-    {
-        SwingUtilities.invokeLater(() ->
-        {
-            if (hasExistingDatasetFile(datasetKey))
-            {
-                StatusRow row = statusRows.get(datasetKey);
-                if (row != null)
-                {
-                    row.timeLabel.setToolTipText(tooltip);
-                    row.detailLabel.setToolTipText(tooltip);
-                }
-            }
-            else
-            {
-                setRowState(
-                    datasetKey,
-                    "Not available",
-                    detail != null ? detail : "Unavailable",
-                    ColorScheme.LIGHT_GRAY_COLOR,
-                    tooltip
-                );
-            }
-        });
-    }
-
-    void markFailed(String datasetKey, String tooltip)
-    {
-        SwingUtilities.invokeLater(() -> setRowState(
-            datasetKey,
-            "Failed",
-            "Try again",
-            new Color(196, 64, 64),
-            tooltip
-        ));
-    }
-
-    void restoreFromDisk(Path accountDir)
-    {
-        if (accountDir == null || !Files.isDirectory(accountDir))
-        {
+            summary.setText("");
             return;
         }
+        summary.setForeground(FAILURE);
+        summary.setText(failed == 1 ? "1 file failed to save" : failed + " files failed to save");
+    }
 
+    void markExported(String key)
+    {
+        markSuccess(key, State.SAVED, "Saved");
+    }
+
+    void markChecked(String key)
+    {
+        markSuccess(key, State.CHECKED, "Checked");
+    }
+
+    private void markSuccess(String key, State state, String text)
+    {
+        Instant now = Instant.now();
         SwingUtilities.invokeLater(() ->
         {
-            for (int i = 0; i < DATASET_KEYS.length; i++)
+            StatusRow row = statusRows.get(key);
+            if (row != null)
             {
-                Path file = accountDir.resolve(DATASET_FILES[i]);
-                if (!Files.exists(file))
-                {
-                    continue;
-                }
-
-                try
-                {
-                    Instant modified = Files.getLastModifiedTime(file).toInstant();
-                    String exportedAt = formatStatusTime(modified);
-                    String tooltip = formatStatusTooltip(modified, "Saved");
-
-                    setRowState(DATASET_KEYS[i], exportedAt, "Saved", Color.GREEN, tooltip);
-                }
-                catch (IOException ignored)
-                {
-                }
+                row.show(state, text, formatStatusTooltip(now, text));
+                if (!exporting) updateSummary();
             }
-            refreshFileDropdown();
+            if (!exporting) refreshFileDropdown();
         });
     }
 
-    private static JButton createCenteredButton(String text)
+    void markUnavailable(String key, String detail, String hint)
     {
-        JButton button = new JButton(text);
-        button.setAlignmentX(CENTER_ALIGNMENT);
-        Dimension size = new Dimension(BUTTON_WIDTH, 30);
-        button.setPreferredSize(size);
-        button.setMinimumSize(size);
-        button.setMaximumSize(size);
-        return button;
-    }
-
-    private void setRowState(String datasetKey, String primary, String detail, Color color, String tooltip)
-    {
-        StatusRow row = statusRows.get(datasetKey);
-        if (row == null)
+        SwingUtilities.invokeLater(() ->
         {
-            return;
-        }
-
-        row.timeLabel.setText(primary);
-        row.timeLabel.setForeground(color);
-        row.timeLabel.setToolTipText(tooltip);
-        row.detailLabel.setText(detail);
-        row.detailLabel.setForeground(color);
-        row.detailLabel.setToolTipText(tooltip);
+            StatusRow row = statusRows.get(key);
+            if (row == null || row.state == State.OFF) return;
+            String status = "Open first".equals(detail) || "Open log".equals(detail) ? "No data yet" : detail;
+            showPreviousOrHint(key, status, hint);
+            if (!exporting) updateSummary();
+        });
     }
 
-    private boolean hasExistingDatasetFile(String datasetKey)
+    void markFailed(String key, String hint)
     {
-        Path dir = currentOutputDir;
-        String fileName = datasetFiles.get(datasetKey);
-        return dir != null && fileName != null && Files.isRegularFile(dir.resolve(fileName));
+        SwingUtilities.invokeLater(() ->
+        {
+            StatusRow row = statusRows.get(key);
+            if (row != null) row.show(State.FAILED, "Failed", hint);
+            if (!exporting) updateSummary();
+        });
     }
 
     static String formatStatusTime(Instant instant)
@@ -600,11 +654,16 @@ class CharacterStateExporterPanel extends PluginPanel
         }
         fileDropdown.setEnabled(!files.isEmpty());
         copyFile.setEnabled(!files.isEmpty());
+        boolean hasHoldings = files.contains("holdings.json");
+        copyHoldings.setEnabled(hasHoldings);
+        copyHoldings.setToolTipText(hasHoldings
+            ? "Copy the path to holdings.json for bank, inventory and worn gear. Check the saved time before using it."
+            : "Enable Local holdings API, open your bank and click Export All Data.");
     }
 
     private void copyPath(JButton button, Path path)
     {
-        String original = button == copyFolder ? "Copy Folder Path" : "Copy File Path";
+        String original = button.getActionCommand();
         try
         {
             if (path == null || !Files.exists(path))

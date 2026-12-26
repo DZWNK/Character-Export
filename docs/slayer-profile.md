@@ -1,6 +1,6 @@
 # Slayer profile v1
 
-Enable **Export Slayer profile**. On a normal world the plugin writes
+Enable **Additional Data → Slayer profile**. On a normal world the plugin writes
 `slayer_profile.json` in the character directory at export time. Assignment details remain
 in the separately controlled slayer_task.json in plugin data.
 

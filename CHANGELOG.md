@@ -7,8 +7,13 @@
   replace repeated updates during ordinary play. See the [design and
   migration notes](docs/export-schedule.md).
 
-* Introduces paired personal holdings and a separate account overview with
-  refresh hints, login identity and file status.
+* Adds an optional [Local holdings API](docs/holdings.md), off by default.
+  Bank, inventory and worn gear share one local snapshot in `holdings.json`.
+  Apps can watch `manifest.json` for completed exports. No server or upload
+  is required. Older bank data is marked cached or unknown.
+* Groups settings and sidebar controls, adds hover help and shows which
+  files were refreshed. The optional account overview provides refresh
+  hints and file status for local tools.
 * Retains final queued updates, protects empty and loading bank states and
   separates account sessions.
 * Adds combat level, quest points and account type. Keeps the existing
@@ -19,5 +24,3 @@
   pages and incomplete combat catalogues.
 * Adds fictional fixtures, file schemas, aggregate health checks and four
   local reader examples. See [migration notes](docs/consumers.md).
-
-Live checks of the earlier preview predate the new schedule. This version still needs a live pass and separate Plugin Hub review.

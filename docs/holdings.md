@@ -1,7 +1,7 @@
 # Local holdings API v1
 
 Enable **Local holdings API** and the three container exports, log in and open the bank.
-Click **Export All Data** after loading. Wait for **Holdings: 3/3 observed**. Choose the character folder under
+Click **Export All Data** after loading. Wait for **Item snapshot: 3/3 saved**. The item snapshot groups your bank, inventory and worn gear. Use **Files & Tools → Copy Item File Path** for the path to `holdings.json`. Choose the character folder under
 `.runelite/character-exporter/` in your reader. **Export All Data** requests a new
 capture on the next logged-in game tick. Keep the bank open until the status updates.
 The counter covers enabled sources only. A 2/2 result means one source is disabled.

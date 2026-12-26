@@ -12,11 +12,25 @@ Run these commands from the checkout in WSL. The checkout needs JDK 11+, a popul
 
 Exit codes are 0 for command success, 1 for an error and 2 for missing evidence. A successful launch proves startup only. Gradle can reuse up-to-date tasks. If game updates require a new client, refresh dependencies deliberately with `./gradlew build shadowJar --refresh-dependencies` before another launch. This refresh requires network access.
 
+## Sidebar checks
+
+Confirm that all four sections start expanded in both settings and the sidebar.
+Hover over the setting names for Local holdings API and Account overview.
+Confirm that the descriptions explain how to use the files. In the sidebar,
+check that the export button is visible above the sections and that existing files
+say **Previous** before the first export. Expand and collapse each section without
+exporting. After a bank export, hover over the schedule for the core count and over Saved for a timestamp.
+Close the bank, export again and confirm the bank row says **Previous**.
+In **Files & Tools**, copy the folder path, change the dropdown and confirm
+the clipboard still contains the folder path. Copy the selected file path,
+then use **Copy Item File Path**. The last path should end in `holdings.json`
+without changing the dropdown. Keep account paths private.
+
 ## Manual login and live checklist
 
 1. Wait for the Jagex Accounts sidebar. If it is closed, click the white angular X with the **Jagex Accounts** tooltip. **Existing User** can display a download prompt in this window. Use **Add Jagex Account** in the sidebar and complete the official sign-in yourself. Select the character, then **Play Now**. On subsequent launches select a listed character. See [RuneLite's account guide](https://github.com/runelite/runelite/wiki/Using-Jagex-Accounts).
 2. Enable **Local holdings API**, character, bank, equipment and inventory in Character Export settings. Keep Manual only selected. Click **Export All Data** now and after each action in steps 3–5, once the source loads. Wait for each watcher result. Stay on one character for the entire run.
-3. Open the bank and check **3/3 observed** against a real singleton, a placeholder and a stack. Have one ordinary equippable item in inventory. Close the bank and wait for **closed**.
+3. Open the bank and check **Item snapshot: 3/3 saved** against a real singleton, a placeholder and a stack. Have one ordinary equippable item in inventory. Close the bank and wait for **closed**.
 4. Equip or remove an unstacked item with the bank closed. Keep other inventory contents unchanged. The watcher checks that equipment changed and combined inventory and equipment quantities stayed constant.
 5. Reopen the bank and wait for **reopen**. Hop worlds manually and click **Export All Data** after loading. Wait for a new holdings login ID and the **hop** result.
 6. Log out to the game login screen. Leave the window running until **logout** passes. The watcher compares the last observed inventory and equipment against the saved individual files, including exporter session and version. Events that happen between observations can be missed. Repeat a missed action with the watcher running.

@@ -1,17 +1,80 @@
 package com.dzwnk.exporter;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.config.ConfigGroup;
+import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.ConfigSection;
 import org.junit.Assert;
 import org.junit.Test;
 
 public class CharacterExportRegressionTest
 {
+    @Test
+    public void settingsAreReachableInDisplayOrder() throws Exception
+    {
+        Class<CharacterStateExporterConfig> type = CharacterStateExporterConfig.class;
+        Assert.assertEquals("characterStateExporter", type.getAnnotation(ConfigGroup.class).value());
+        Map<String, List<String>> expected = Map.of(
+            "", List.of("exportFrequency", "exportOverview", "exportHoldings"),
+            "progress", List.of("exportCharacter", "exportQuests", "exportDiaries", "exportCombatAchievements",
+                "exportCollectionLog", "exportSlayerTask"),
+            "storage", List.of("exportBank", "exportInventory", "exportEquipment", "exportRunePouch",
+                "exportLootingBag", "exportPotionStorage", "exportSeedVault", "exportGroupStorage"),
+            "extras", List.of("exportSlayerProfile", "exportUnlocks", "exportStorageSignals", "exportFarming",
+                "exportHouse", "exportRewards", "exportBosses", "exportKingdom", "exportExchange"),
+            "troubleshooting", List.of("debugLogging"));
+
+        Map<String, ConfigSection> sections = new HashMap<>();
+        for (Field field : type.getFields())
+        {
+            ConfigSection section = field.getAnnotation(ConfigSection.class);
+            if (section != null)
+            {
+                Assert.assertNull(sections.put((String) field.get(null), section));
+            }
+        }
+        Assert.assertEquals(4, sections.size());
+        int position = expected.get("").size() - 1;
+        for (String key : List.of("progress", "storage", "extras", "troubleshooting"))
+        {
+            ConfigSection section = sections.get(key);
+            Assert.assertNotNull(key, section);
+            Assert.assertTrue(key, section.position() > position);
+            Assert.assertFalse(key, section.closedByDefault());
+            position = section.position();
+        }
+
+        Map<String, List<String>> actual = new HashMap<>();
+        List<ConfigItem> items = new ArrayList<>();
+        for (Method method : type.getDeclaredMethods())
+        {
+            ConfigItem item = method.getAnnotation(ConfigItem.class);
+            if (item != null)
+            {
+                Assert.assertEquals(method.getName(), item.keyName());
+                Assert.assertFalse(item.name(), item.description().isBlank());
+                items.add(item);
+            }
+        }
+        items.sort(java.util.Comparator.comparingInt(ConfigItem::position));
+        for (ConfigItem item : items)
+        {
+            List<String> keys = actual.computeIfAbsent(item.section(), key -> new ArrayList<>());
+            Assert.assertEquals(item.keyName(), keys.size(), item.position());
+            keys.add(item.keyName());
+        }
+        Assert.assertEquals(expected, actual);
+    }
+
     @Test
     public void groupStorageIsOnlyReadForGroupIronmanAccounts() throws Exception
     {

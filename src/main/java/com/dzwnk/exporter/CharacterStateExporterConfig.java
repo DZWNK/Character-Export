@@ -28,6 +28,7 @@ package com.dzwnk.exporter;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.ConfigSection;
 
 @ConfigGroup("characterStateExporter")
 public interface CharacterStateExporterConfig extends Config
@@ -35,8 +36,8 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportFrequency",
         name = "Export frequency",
-        description = "Manual only by default. Export All Data runs now and restarts the selected interval.",
-        position = -1
+        description = "Choose manual exports or a 1, 3 or 6 hour interval. Export All Data restarts the timer.",
+        position = 0
     )
     default ExportFrequency exportFrequency()
     {
@@ -44,9 +45,41 @@ public interface CharacterStateExporterConfig extends Config
     }
 
     @ConfigItem(
+        keyName = "exportOverview",
+        name = "Account overview",
+        description = "Show which files are current, missing or saved earlier. Adds refresh tips and an account_overview.json index.",
+        position = 1
+    )
+    default boolean exportOverview()
+    {
+        return false;
+    }
+
+    @ConfigItem(
+        keyName = "exportHoldings",
+        name = "Local holdings API",
+        description = "Save bank, inventory and equipment together in holdings.json for local apps. No server or upload. Open your bank before exporting.",
+        position = 2
+    )
+    default boolean exportHoldings()
+    {
+        return false;
+    }
+
+    @ConfigSection(
+        name = "Character & Progress",
+        description = "Choose which character details and achievements to save.",
+        position = 10,
+        closedByDefault = false
+    )
+    String PROGRESS = "progress";
+
+    @ConfigItem(
         keyName = "exportCharacter",
-        name = "Export character",
-        description = "Write character stats and account details"
+        name = "Character",
+        description = "Save your skill levels, XP, combat level, quest points and account type.",
+        position = 0,
+        section = PROGRESS
     )
     default boolean exportCharacter()
     {
@@ -54,19 +87,11 @@ public interface CharacterStateExporterConfig extends Config
     }
 
     @ConfigItem(
-        keyName = "exportSlayerTask",
-        name = "Export Slayer task",
-        description = "Write the current Slayer assignment and remaining count to a local file"
-    )
-    default boolean exportSlayerTask()
-    {
-        return false;
-    }
-
-    @ConfigItem(
         keyName = "exportQuests",
-        name = "Export quests",
-        description = "Write quest state snapshot"
+        name = "Quests",
+        description = "Save which quests are complete, in progress or unstarted.",
+        position = 1,
+        section = PROGRESS
     )
     default boolean exportQuests()
     {
@@ -75,8 +100,10 @@ public interface CharacterStateExporterConfig extends Config
 
     @ConfigItem(
         keyName = "exportDiaries",
-        name = "Export diaries",
-        description = "Write achievement diary completion state"
+        name = "Diaries",
+        description = "Save diary tiers and task counts. Open a diary in game to include available task names.",
+        position = 2,
+        section = PROGRESS
     )
     default boolean exportDiaries()
     {
@@ -85,8 +112,10 @@ public interface CharacterStateExporterConfig extends Config
 
     @ConfigItem(
         keyName = "exportCombatAchievements",
-        name = "Export combat achievements",
-        description = "Write combat achievement tier and task completion state"
+        name = "Combat achievements",
+        description = "Save completed combat tasks and progress by tier. Some task names may need a later export.",
+        position = 3,
+        section = PROGRESS
     )
     default boolean exportCombatAchievements()
     {
@@ -94,69 +123,11 @@ public interface CharacterStateExporterConfig extends Config
     }
 
     @ConfigItem(
-        keyName = "exportBank",
-        name = "Export bank",
-        description = "Write bank snapshot"
-    )
-    default boolean exportBank()
-    {
-        return true;
-    }
-
-    @ConfigItem(
-        keyName = "exportPotionStorage",
-        name = "Export potion storage",
-        description = "Write potion storage snapshot"
-    )
-    default boolean exportPotionStorage()
-    {
-        return true;
-    }
-
-    @ConfigItem(
-        keyName = "exportSeedVault",
-        name = "Export seed vault",
-        description = "Write seed vault snapshot"
-    )
-    default boolean exportSeedVault()
-    {
-        return true;
-    }
-
-    @ConfigItem(
-        keyName = "exportInventory",
-        name = "Export inventory",
-        description = "Write carried-inventory snapshot"
-    )
-    default boolean exportInventory()
-    {
-        return true;
-    }
-
-    @ConfigItem(
-        keyName = "exportGroupStorage",
-        name = "Export group storage",
-        description = "Write shared group storage on a Group Ironman account"
-    )
-    default boolean exportGroupStorage()
-    {
-        return true;
-    }
-
-    @ConfigItem(
-        keyName = "exportEquipment",
-        name = "Export equipment",
-        description = "Write worn-equipment snapshot"
-    )
-    default boolean exportEquipment()
-    {
-        return true;
-    }
-
-    @ConfigItem(
         keyName = "exportCollectionLog",
-        name = "Export collection log",
-        description = "Write collection log entries as you browse each page in-game"
+        name = "Collection log",
+        description = "Visit collection log pages before exporting to save the entries you have viewed.",
+        position = 4,
+        section = PROGRESS
     )
     default boolean exportCollectionLog()
     {
@@ -164,19 +135,67 @@ public interface CharacterStateExporterConfig extends Config
     }
 
     @ConfigItem(
-        keyName = "debugLogging",
-        name = "Debug logging",
-        description = "Write detailed export trigger and result logs to exporter.log, status.json, and recent_events.json in the output folder. Takes effect immediately — no restart needed."
+        keyName = "exportSlayerTask",
+        name = "Slayer task",
+        description = "Save your current assignment and remaining kills separately in RuneLite plugin data.",
+        position = 5,
+        section = PROGRESS
     )
-    default boolean debugLogging()
+    default boolean exportSlayerTask()
     {
         return false;
     }
 
+    @ConfigSection(
+        name = "Items & Storage",
+        description = "Choose which containers to export. Open storage before exporting for current contents.",
+        position = 20,
+        closedByDefault = false
+    )
+    String STORAGE = "storage";
+
+    @ConfigItem(
+        keyName = "exportBank",
+        name = "Bank",
+        description = "Open your bank and let it load before exporting. Placeholders are marked so readers can exclude them.",
+        position = 0,
+        section = STORAGE
+    )
+    default boolean exportBank()
+    {
+        return true;
+    }
+
+    @ConfigItem(
+        keyName = "exportInventory",
+        name = "Inventory",
+        description = "Save the items and quantities you are carrying, including slot positions.",
+        position = 1,
+        section = STORAGE
+    )
+    default boolean exportInventory()
+    {
+        return true;
+    }
+
+    @ConfigItem(
+        keyName = "exportEquipment",
+        name = "Equipment",
+        description = "Save the items you are wearing and their equipment slots.",
+        position = 2,
+        section = STORAGE
+    )
+    default boolean exportEquipment()
+    {
+        return true;
+    }
+
     @ConfigItem(
         keyName = "exportRunePouch",
-        name = "Export rune pouch",
-        description = "Write rune pouch contents when available"
+        name = "Rune pouch",
+        description = "Save the rune types and quantities RuneLite can see in your pouch.",
+        position = 3,
+        section = STORAGE
     )
     default boolean exportRunePouch()
     {
@@ -185,8 +204,10 @@ public interface CharacterStateExporterConfig extends Config
 
     @ConfigItem(
         keyName = "exportLootingBag",
-        name = "Export looting bag",
-        description = "Write looting bag contents when available"
+        name = "Looting bag",
+        description = "Open your bag to load its contents before exporting.",
+        position = 4,
+        section = STORAGE
     )
     default boolean exportLootingBag()
     {
@@ -194,29 +215,55 @@ public interface CharacterStateExporterConfig extends Config
     }
 
     @ConfigItem(
-        keyName = "exportHoldings",
-        name = "Local holdings API",
-        description = "Write holdings.json and manifest.json locally for enabled bank, inventory and equipment exports"
+        keyName = "exportPotionStorage",
+        name = "Potion storage",
+        description = "Open Potion Storage at the bank to save total doses and the selected withdrawal dose.",
+        position = 5,
+        section = STORAGE
     )
-    default boolean exportHoldings()
+    default boolean exportPotionStorage()
     {
-        return false;
+        return true;
     }
 
     @ConfigItem(
-        keyName = "exportOverview",
-        name = "Account overview",
-        description = "Write account_overview.json with local file availability, login identity and refresh hints"
+        keyName = "exportSeedVault",
+        name = "Seed vault",
+        description = "Open the seed vault before exporting to save its contents.",
+        position = 6,
+        section = STORAGE
     )
-    default boolean exportOverview()
+    default boolean exportSeedVault()
     {
-        return false;
+        return true;
     }
+
+    @ConfigItem(
+        keyName = "exportGroupStorage",
+        name = "Group storage",
+        description = "Open Group Storage on a Group Ironman account. Shared items are kept separate from personal holdings.",
+        position = 7,
+        section = STORAGE
+    )
+    default boolean exportGroupStorage()
+    {
+        return true;
+    }
+
+    @ConfigSection(
+        name = "Additional Data",
+        description = "Optional account details. Each source starts off and may require an in-game visit.",
+        position = 30,
+        closedByDefault = false
+    )
+    String EXTRAS = "extras";
 
     @ConfigItem(
         keyName = "exportSlayerProfile",
-        name = "Export Slayer profile",
-        description = "Save Slayer points, streaks and raw master block and reward fields to slayer_profile.json"
+        name = "Slayer profile",
+        description = "Save Slayer points, streaks, blocks and reward settings. Your current task has a separate switch.",
+        position = 0,
+        section = EXTRAS
     )
     default boolean exportSlayerProfile()
     {
@@ -225,8 +272,10 @@ public interface CharacterStateExporterConfig extends Config
 
     @ConfigItem(
         keyName = "exportUnlocks",
-        name = "Export permanent unlocks",
-        description = "Save prayer, travel and reward unlock signals separately from active settings."
+        name = "Permanent unlocks",
+        description = "Save selected prayer, travel and reward unlocks. This covers only the unlocks RuneLite can read.",
+        position = 1,
+        section = EXTRAS
     )
     default boolean exportUnlocks()
     {
@@ -235,8 +284,10 @@ public interface CharacterStateExporterConfig extends Config
 
     @ConfigItem(
         keyName = "exportStorageSignals",
-        name = "Export storage signals",
-        description = "Save raw tool leprechaun and item charge readings without adding them to owned totals."
+        name = "Storage signals",
+        description = "Save tool leprechaun and item charge readings separately from owned item totals.",
+        position = 2,
+        section = EXTRAS
     )
     default boolean exportStorageSignals()
     {
@@ -245,8 +296,10 @@ public interface CharacterStateExporterConfig extends Config
 
     @ConfigItem(
         keyName = "exportFarming",
-        name = "Export farming observations",
-        description = "Record visited patch areas, contract signals and estimated birdhouse times this login."
+        name = "Farming observations",
+        description = "Save visited patch areas, contract details and birdhouse time estimates from this login.",
+        position = 3,
+        section = EXTRAS
     )
     default boolean exportFarming()
     {
@@ -254,19 +307,11 @@ public interface CharacterStateExporterConfig extends Config
     }
 
     @ConfigItem(
-        keyName = "exportBosses",
-        name = "Export boss counters",
-        description = "Save client boss counters and available best-time signals. No chat history."
-    )
-    default boolean exportBosses()
-    {
-        return false;
-    }
-
-    @ConfigItem(
         keyName = "exportHouse",
-        name = "Export house signals",
-        description = "Save raw jewellery box and portal nexus configuration signals."
+        name = "House signals",
+        description = "Save available jewellery box and portal nexus details from your house.",
+        position = 4,
+        section = EXTRAS
     )
     default boolean exportHouse()
     {
@@ -275,8 +320,10 @@ public interface CharacterStateExporterConfig extends Config
 
     @ConfigItem(
         keyName = "exportRewards",
-        name = "Export minigame rewards",
-        description = "Save selected point balances and permanent reward signals."
+        name = "Minigame rewards",
+        description = "Save selected minigame points and permanent reward purchases.",
+        position = 5,
+        section = EXTRAS
     )
     default boolean exportRewards()
     {
@@ -284,9 +331,23 @@ public interface CharacterStateExporterConfig extends Config
     }
 
     @ConfigItem(
+        keyName = "exportBosses",
+        name = "Boss counters",
+        description = "Save available boss kill counts and best times. Chat history is excluded.",
+        position = 6,
+        section = EXTRAS
+    )
+    default boolean exportBosses()
+    {
+        return false;
+    }
+
+    @ConfigItem(
         keyName = "exportKingdom",
-        name = "Export kingdom observations",
-        description = "Save Miscellania coffer and approval signals when available."
+        name = "Kingdom observations",
+        description = "Save Miscellania approval and coffer readings when available.",
+        position = 7,
+        section = EXTRAS
     )
     default boolean exportKingdom()
     {
@@ -295,10 +356,32 @@ public interface CharacterStateExporterConfig extends Config
 
     @ConfigItem(
         keyName = "exportExchange",
-        name = "Export exchange observations",
-        description = "Save only Grand Exchange slots observed after enabling, including item IDs, quantities and prices."
+        name = "Exchange observations",
+        description = "Save Grand Exchange offers seen after enabling this setting, including quantities and prices.",
+        position = 8,
+        section = EXTRAS
     )
     default boolean exportExchange()
+    {
+        return false;
+    }
+
+    @ConfigSection(
+        name = "Troubleshooting",
+        description = "Enable diagnostic files when investigating export problems.",
+        position = 40,
+        closedByDefault = false
+    )
+    String TROUBLESHOOTING = "troubleshooting";
+
+    @ConfigItem(
+        keyName = "debugLogging",
+        name = "Debug logging",
+        description = "Record export events and errors in local diagnostic files immediately. Leave off during normal use and keep logs private.",
+        position = 0,
+        section = TROUBLESHOOTING
+    )
+    default boolean debugLogging()
     {
         return false;
     }

@@ -152,11 +152,11 @@ public class HoldingsApiTest
     {
         HoldingsApi.Capture first = api.capture("test", Instant.EPOCH, enabled, false, k -> empty, HoldingsApiTest::rows);
         api.published(first);
-        assertEquals("Holdings: open bank", api.status());
+        assertEquals("Open bank and export again", api.status());
         api.failed();
-        assertEquals("Holdings: export failed", api.status());
+        assertEquals("Item snapshot failed", api.status());
         api.published(api.capture("test", Instant.now(), enabled, true, k -> empty, HoldingsApiTest::rows));
-        assertEquals("Holdings: 3/3 observed", api.status());
+        assertEquals("Item snapshot: 3/3 saved", api.status());
     }
 
     @Test

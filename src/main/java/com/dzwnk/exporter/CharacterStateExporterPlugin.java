@@ -753,6 +753,7 @@ public class CharacterStateExporterPlugin extends Plugin
 
         long now = clockMillis();
         schedule.configure(currentAccountName, config.exportFrequency(), now);
+        if (scheduleStatus == null) panel.setGroupIronman(isGroupIronmanAccount());
         observeBankView();
         observeExtras();
         if (manualRequested || schedule.due(now))
@@ -1131,7 +1132,6 @@ public class CharacterStateExporterPlugin extends Plugin
         currentAccountName = name;
         accountOutputDir = dir;
         panel.setAccount(player.getName().trim(), dir);
-        panel.restoreFromDisk(dir);
         debug("account", "Resolved account directory for {}", name);
     }
 
@@ -2710,7 +2710,6 @@ public class CharacterStateExporterPlugin extends Plugin
         }
 
         Path outputPath = outputDir.resolve(fileName);
-        boolean manualRequest = isManualPanelRequest(payload);
         AccountOverview index = overview;
         submitWriter(() ->
         {
@@ -2729,7 +2728,7 @@ public class CharacterStateExporterPlugin extends Plugin
                     updateDatasetStatus(datasetKey, "unchanged", "stable_payload_unchanged", ImmutableMap.of(
                         "file", fileName
                     ));
-                    if (manualRequest && index == overview)
+                    if (index == overview)
                     {
                         panel.markChecked(datasetKey);
                     }
@@ -2771,7 +2770,7 @@ public class CharacterStateExporterPlugin extends Plugin
                     "file", fileName,
                     "error", ex.toString()
                 ));
-                if (manualRequest && index == overview)
+                if (index == overview)
                 {
                     panel.markFailed(datasetKey, ex.toString());
                 }
@@ -2779,12 +2778,6 @@ public class CharacterStateExporterPlugin extends Plugin
                 warnOnce("write:" + fileName, "Failed writing export file " + outputPath, ex);
             }
         });
-    }
-
-    private static boolean isManualPanelRequest(Map<String, Object> payload)
-    {
-        Object reason = payload.get("reason");
-        return reason instanceof String && isManualPanelReason((String) reason);
     }
 
     private static boolean isManualPanelReason(String reason)
@@ -2804,22 +2797,35 @@ public class CharacterStateExporterPlugin extends Plugin
 
     private void exportAll(String reason)
     {
-        updateReadinessSnapshot();
-        exportCharacterSnapshot(reason);
-        captureExtras(reason);
-        exportSlayerTaskSnapshot();
-        exportRunePouch(reason);
-        for (ContainerKind kind : ContainerKind.values())
+        AccountOverview login = overview;
+        panel.setGroupIronman(isGroupIronmanAccount());
+        panel.beginExport(AccountOverview.settings(config));
+        try
         {
-            exportContainerSnapshot(kind, reason);
+            updateReadinessSnapshot();
+            exportCharacterSnapshot(reason);
+            captureExtras(reason);
+            exportSlayerTaskSnapshot();
+            exportRunePouch(reason);
+            for (ContainerKind kind : ContainerKind.values())
+            {
+                exportContainerSnapshot(kind, reason);
+            }
+            exportPotionStorageSnapshot(reason);
+            exportQuestSnapshot(reason);
+            exportDiarySnapshot(reason);
+            exportCombatAchievementSnapshot(reason);
+            writeCollectionLogSnapshot(reason);
+            captureHoldings();
+            publishOverview(false);
         }
-        exportPotionStorageSnapshot(reason);
-        exportQuestSnapshot(reason);
-        exportDiarySnapshot(reason);
-        exportCombatAchievementSnapshot(reason);
-        writeCollectionLogSnapshot(reason);
-        captureHoldings();
-        publishOverview(false);
+        finally
+        {
+            submitWriter(() ->
+            {
+                if (login == overview) panel.finishExport();
+            });
+        }
     }
 
     private static String containerUnavailableMessage(ContainerKind kind)
@@ -2832,6 +2838,8 @@ public class CharacterStateExporterPlugin extends Plugin
                 return "Open your seed vault first to refresh this file.";
             case GROUP_STORAGE:
                 return "Open your group storage first to refresh this file.";
+            case LOOTING_BAG:
+                return "Open your looting bag before exporting.";
             case INVENTORY:
                 return "Inventory data is not available yet. Try again in a moment.";
             case EQUIPMENT:
@@ -3200,13 +3208,22 @@ public class CharacterStateExporterPlugin extends Plugin
                 return null;
             }
 
+            // The bundled scroll has transparent padding around the artwork.
+            // Keep the whole canvas for replacement icons of other sizes.
+            if (source.getWidth() == 1254 && source.getHeight() == 1254)
+            {
+                source = source.getSubimage(154, 174, 940, 940);
+            }
             BufferedImage scaled = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = scaled.createGraphics();
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.drawImage(source, 0, 0, 16, 16, null);
-            g.dispose();
+            try
+            {
+                g.drawImage(source.getScaledInstance(16, 16, java.awt.Image.SCALE_AREA_AVERAGING), 0, 0, null);
+            }
+            finally
+            {
+                g.dispose();
+            }
             return scaled;
         }
         catch (IOException ex)

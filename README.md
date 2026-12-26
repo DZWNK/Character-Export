@@ -13,6 +13,21 @@ Version 0.8.0 defaults to **Manual only**. For periodic snapshots, set
 timer. Login, item changes and XP gains no longer trigger exports.
 See [how the schedule works and why it changed](docs/export-schedule.md).
 
+## Find a setting
+
+**Export frequency**, **Account overview** and **Local holdings API** stay at the top.
+Hover over a setting name for help, including which storage to open before exporting.
+Use the arrow beside a section to show or hide its settings. Collapsing a section leaves its choices active.
+
+| Section | Settings |
+|---|---|
+| **Character & Progress** | Character, quests, diaries, combat achievements, collection log and Slayer task |
+| **Items & Storage** | Bank, inventory, equipment, rune pouch, looting bag, potion storage, seed vault and group storage |
+| **Additional Data** | The nine [optional account files](#optional-account-files), all off by default |
+| **Troubleshooting** | Debug logging |
+
+All four sections in settings and all four sidebar sections start expanded. Existing profiles keep their saved export choices.
+
 ## Account overview (preview)
 
 Enable **Account overview** and click **Export All Data** to see which files
@@ -25,8 +40,8 @@ Run `./dev logout-test` for an offline replay of rapid logout without game input
 Enable only the categories you need. All nine preview switches below start
 off. Use **Account overview** and **Export All Data** to inspect readiness.
 A file may be partial or unavailable until its source is observed.
-With **Account overview** enabled, hover over **extra sources observed**
-in the sidebar to see each enabled source. Partial readings count as
+With **Account overview** enabled, see **Additional Data** in the sidebar
+to see each enabled source and hover for refresh tips. Partial readings count as
 observed. Pending, unknown and failed sources do not. A lower count can
 be expected when an account has no kingdom or exchange observations.
 
@@ -49,8 +64,9 @@ covers schemas, privacy, fictional accounts, diagnostics and migration.
 ## Local holdings API (preview)
 
 Enable **Local holdings API** in Character Export, keep bank, inventory and equipment
-enabled, then open your bank. Click **Export All Data** once it loads. Wait for **Holdings: 3/3 observed** in the sidebar.
-Apps can read all three together from `holdings.json` in the existing account folder.
+enabled, then open your bank. Click **Export All Data** once it loads. Wait for **Item snapshot: 3/3 saved** under **Items & Storage**.
+Use **Files & Tools → Copy Item File Path** to give a local reader the path to `holdings.json`.
+It contains the three sections together. Copying a path does not request another export.
 The optional API is off by default. No network service or upload is involved.
 
 Open the [offline viewer](examples/holdings.html) directly from disk for fictional
@@ -89,7 +105,7 @@ Unavailable sources may retain their last saved data. Check the overview before 
 
 ### Slayer task export
 
-Enable **Export Slayer task** in Character Export settings. The current main-game assignment is captured during a manual or scheduled export.
+Enable **Character & Progress → Slayer task**. The current main-game assignment is captured during a manual or scheduled export.
 
 RuneLite manages this export at
 `.runelite/plugin-data/character-export/<Character Name>/slayer_task.json`. The file contains
@@ -118,7 +134,7 @@ There is intentionally no configurable output path.
 
 ## Debug logging
 
-Enable **Debug logging** in the plugin config to write additional observability files to `.runelite/character-exporter/`:
+Enable **Troubleshooting → Debug logging** to write additional observability files to `.runelite/character-exporter/`:
 
 | File | Contents |
 |------|----------|
@@ -130,14 +146,30 @@ The toggle takes effect immediately — no restart needed.
 
 ## Sidebar panel
 
-The plugin adds a sidebar panel showing:
+Open **Character Export** from the right-hand toolbar. **Export All Data** is
+below the character name. It requests a snapshot on the next ready tick.
+The schedule shows when a run started. Check individual results for success.
 
-- Current account name and output folder
-- Per-dataset status (last export time or a contextual hint)
-- **Export All Data** requests a snapshot of enabled sources on the next ready tick.
-- Last run and next scheduled time, or **Manual only**
-- **Copy Folder Path** — copies the active account directory when clicked
-- **Copy File Path** — copies the selected export path when clicked. Selecting a file or refreshing the list leaves the clipboard unchanged.
+**Character & Progress** and **Items & Storage** show the 13 core files.
+Hover over the time below **Export All Data** for the count of enabled, applicable core files saved or checked.
+Holdings, optional sources and the separate Slayer assignment are outside that count.
+Hover over a row for its timestamp or instructions.
+
+| Status | Meaning |
+|---|---|
+| Saved | A new file was written. |
+| Checked | The data was checked and matched the existing file. |
+| Previous | A file exists from an earlier export. It was not refreshed on this run. |
+| No data yet | No file has been saved. Hover for instructions if you want this source. |
+| Not applicable | Shared storage is for Group Ironman accounts only. Other accounts exclude it from the core count. |
+| Off | The source was disabled for this export. |
+| Failed | The write failed. Hover for details. |
+
+See **Additional Data** for optional observations. Use **Files & Tools**
+to copy the character folder path, the holdings path or a selected file path.
+The **Copy Item File Path** shortcut points to `holdings.json` and becomes available when the file exists, even if it is
+from an earlier session. Check timestamps before using it. Changing the
+selection or refreshing the list leaves the clipboard untouched.
 
 ## Safety model
 
