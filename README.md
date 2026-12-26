@@ -75,8 +75,8 @@ The plugin adds a sidebar panel showing:
 - Current account name and output folder
 - Per-dataset status (last export time or a contextual hint)
 - **Sync Available** — refreshes all datasets the client currently has in memory (skips bank, Potion Storage, and vault if not opened; skips collection log which requires in-game browsing)
-- **Open Folder** — opens the active account directory in your file browser
-- **Open File** dropdown — opens any existing export file directly
+- **Copy Folder Path** — copies the active account directory path to your clipboard
+- **Copy File Path** dropdown — copies the path of the selected export file to your clipboard
 
 ## Safety model
 
