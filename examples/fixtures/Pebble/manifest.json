@@ -1,0 +1,25 @@
+{
+  "plugin_version": "0.8.0-dev",
+  "login_id": "00000000-0000-0000-0000-00000000000b",
+  "schema_version": 1,
+  "capture_id": "00000000-0000-0000-0000-000000000015",
+  "captured_at": "2026-01-01T12:00:00Z",
+  "file": "holdings.json",
+  "datasets": {
+    "bank": {
+      "status": "cached",
+      "last_observed": "2026-01-01T12:00:00Z",
+      "last_changed": "2026-01-01T12:00:00Z"
+    },
+    "inventory": {
+      "status": "observed",
+      "last_observed": "2026-01-01T12:00:00Z",
+      "last_changed": "2026-01-01T12:00:00Z"
+    },
+    "equipment": {
+      "status": "observed",
+      "last_observed": "2026-01-01T12:00:00Z",
+      "last_changed": "2026-01-01T12:00:00Z"
+    }
+  }
+}

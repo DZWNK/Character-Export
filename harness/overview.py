@@ -3,6 +3,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
+from examples.contracts import KEYS, validate
 from examples.overview import matches, read_overview
 from .monitor import probe, read_json, timestamp, validate_pair, verify_login_files
 
@@ -65,6 +66,8 @@ def check_overview(root, info):
             print(f"[WAIT] {key} changed during verification or has a different revision")
             waiting = True
             continue
+        if key in KEYS:
+            validate(key, data)
         if "last_changed" in row and timestamp(row["last_changed"]) > timestamp(row["last_observed"]):
             raise ValueError(f"Invalid observation order for {key}")
         if "item_count" in row and row["item_count"] != data["item_count"]:

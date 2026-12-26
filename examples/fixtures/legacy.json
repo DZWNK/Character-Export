@@ -1,0 +1,174 @@
+{
+  "bank": {
+    "plugin_version": "0.8.0-dev",
+    "login_id": "00000000-0000-0000-0000-00000000000b",
+    "exported_at": "2026-01-01T12:00:00Z",
+    "kind": "bank",
+    "ownership": "personal",
+    "item_count": 1,
+    "items": [
+      {
+        "slot": 0,
+        "id": 42,
+        "raw_id": 43,
+        "name": "Sample",
+        "quantity": 1,
+        "owned_quantity": 0,
+        "placeholder": true
+      }
+    ]
+  },
+  "inventory": {
+    "plugin_version": "0.8.0-dev",
+    "login_id": "00000000-0000-0000-0000-00000000000b",
+    "exported_at": "2026-01-01T12:00:00Z",
+    "kind": "inventory",
+    "ownership": "personal",
+    "item_count": 1,
+    "items": [
+      {
+        "slot": 0,
+        "id": 42,
+        "raw_id": 42,
+        "name": "Sample",
+        "quantity": 7,
+        "owned_quantity": 7
+      }
+    ]
+  },
+  "equipment": {
+    "plugin_version": "0.8.0-dev",
+    "login_id": "00000000-0000-0000-0000-00000000000b",
+    "exported_at": "2026-01-01T12:00:00Z",
+    "kind": "equipment",
+    "ownership": "personal",
+    "item_count": 1,
+    "items": [
+      {
+        "slot": 0,
+        "id": 42,
+        "raw_id": 42,
+        "name": "Sample",
+        "quantity": 7,
+        "owned_quantity": 7
+      }
+    ]
+  },
+  "seed_vault": {
+    "plugin_version": "0.8.0-dev",
+    "login_id": "00000000-0000-0000-0000-00000000000b",
+    "exported_at": "2026-01-01T12:00:00Z",
+    "kind": "seed_vault",
+    "ownership": "personal",
+    "item_count": 1,
+    "items": [
+      {
+        "slot": 0,
+        "id": 42,
+        "raw_id": 42,
+        "name": "Sample",
+        "quantity": 7,
+        "owned_quantity": 7
+      }
+    ]
+  },
+  "group_storage": {
+    "plugin_version": "0.8.0-dev",
+    "login_id": "00000000-0000-0000-0000-00000000000b",
+    "exported_at": "2026-01-01T12:00:00Z",
+    "kind": "group_storage",
+    "ownership": "shared",
+    "item_count": 1,
+    "items": [
+      {
+        "slot": 0,
+        "id": 42,
+        "raw_id": 42,
+        "name": "Sample",
+        "quantity": 7,
+        "owned_quantity": 7
+      }
+    ]
+  },
+  "looting_bag": {
+    "plugin_version": "0.8.0-dev",
+    "login_id": "00000000-0000-0000-0000-00000000000b",
+    "exported_at": "2026-01-01T12:00:00Z",
+    "kind": "looting_bag",
+    "ownership": "personal",
+    "item_count": 1,
+    "items": [
+      {
+        "slot": 0,
+        "id": 42,
+        "raw_id": 42,
+        "name": "Sample",
+        "quantity": 7,
+        "owned_quantity": 7
+      }
+    ]
+  },
+  "collection_log": {
+    "plugin_version": "0.8.0-dev",
+    "login_id": "00000000-0000-0000-0000-00000000000b",
+    "exported_at": "2026-01-01T12:00:00Z",
+    "coverage": "visited_pages",
+    "entries_scraped": 1,
+    "tabs": {
+      "Other": {
+        "Sample": {
+          "tab": "Other",
+          "total_items": 0,
+          "obtained_count": 0,
+          "items": [],
+          "last_scraped": "2026-01-01T12:00:00Z"
+        }
+      }
+    }
+  },
+  "potion_storage": {
+    "plugin_version": "0.8.0-dev",
+    "login_id": "00000000-0000-0000-0000-00000000000b",
+    "exported_at": "2026-01-01T12:00:00Z",
+    "kind": "potion_storage",
+    "vial_count": 1,
+    "potion_count": 1,
+    "total_doses": 5,
+    "potions": [
+      {
+        "id": 123,
+        "name": "Sample",
+        "potion_enum_id": 45,
+        "doses": 5,
+        "withdraw_doses": 1,
+        "withdraw_item_id": 126,
+        "unfinished": false
+      }
+    ]
+  },
+  "rune_pouch": {
+    "plugin_version": "0.8.0-dev",
+    "login_id": "00000000-0000-0000-0000-00000000000b",
+    "exported_at": "2026-01-01T12:00:00Z",
+    "kind": "rune_pouch",
+    "item_count": 1,
+    "items": [
+      {
+        "slot": 0,
+        "id": 555,
+        "quantity": 10,
+        "name": "Water rune"
+      }
+    ]
+  },
+  "slayer_task": {
+    "plugin_version": "0.8.0-dev",
+    "login_id": "00000000-0000-0000-0000-00000000000b",
+    "exported_at": "2026-01-01T12:00:00Z",
+    "kind": "slayer_task",
+    "schema_version": 1,
+    "account_name": "Pebble",
+    "world_types": [],
+    "task": {}
+  }
+}

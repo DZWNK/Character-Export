@@ -1,0 +1,46 @@
+{
+  "plugin_version": "0.8.0-dev",
+  "login_id": "00000000-0000-0000-0000-00000000000a",
+  "schema_version": 1,
+  "capture_id": "00000000-0000-0000-0000-000000000014",
+  "captured_at": "2026-01-01T12:00:00Z",
+  "datasets": {
+    "bank": {
+      "status": "observed",
+      "last_observed": "2026-01-01T12:00:00Z",
+      "last_changed": "2026-01-01T12:00:00Z",
+      "items": [
+        {
+          "slot": 0,
+          "id": 42,
+          "raw_id": 43,
+          "name": "Sample",
+          "quantity": 1,
+          "owned_quantity": 0,
+          "placeholder": true
+        }
+      ]
+    },
+    "inventory": {
+      "status": "observed",
+      "last_observed": "2026-01-01T12:00:00Z",
+      "last_changed": "2026-01-01T12:00:00Z",
+      "items": [
+        {
+          "slot": 0,
+          "id": 42,
+          "raw_id": 42,
+          "name": "Sample",
+          "quantity": 7,
+          "owned_quantity": 7
+        }
+      ]
+    },
+    "equipment": {
+      "status": "observed",
+      "last_observed": "2026-01-01T12:00:00Z",
+      "last_changed": "2026-01-01T12:00:00Z",
+      "items": []
+    }
+  }
+}

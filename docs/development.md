@@ -47,3 +47,32 @@ at a normal pace. Confirm the final overview marks the login ended. Use
 the next character to check a different login and separate directory.
 The overview check validates file revisions. The original `verify` command
 still requires the full holdings sequence including a swap and reopen.
+
+## Offline checks for the combined preview
+
+Run from the plugin root. Use a cached Gradle dependency set and JDK 11,
+Python with jsonschema, and the [reader dependencies](consumers.md).
+No account, network service, credentials or client launch are needed.
+
+```bash
+./dev offline
+./dev readers
+./dev diagnose build/account-preview
+./gradlew --offline --no-daemon publicationSoak -PsoakSeconds=60
+git diff --check
+```
+
+The first command builds the jars, runs Java, reader and watcher tests,
+checks the signal reference and validates output against schemas. The
+second exercises identical positive and negative cases across languages.
+The soak publishes synthetic transfers into a new ignored build directory
+and checks matching concurrent reads, alternating accounts and final login
+markers. It finishes the current ten-capture batch before stopping. It does
+not measure live game performance. Run ./dev check for the additional
+Windows lock and recovery checks in WSL. Run ./dev logout-test for the
+instant logout cases. No timed input from the player is necessary.
+
+Review the staged filenames and scan for private data before any commit.
+Keep integration and release separate. Reconcile the local clipboard
+changes with the contributor branch and confirm the current Hub review
+before a separately authorised push or submission.

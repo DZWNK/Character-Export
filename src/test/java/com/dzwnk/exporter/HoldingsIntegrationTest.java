@@ -903,4 +903,48 @@ public class HoldingsIntegrationTest
         tick();
         assertEquals(0, saved("exchange.json").getAsJsonObject("slots").size());
     }
+
+    @Test
+    public void fictionalAccountPublishesAllOptionalFilesTogether() throws Exception
+    {
+        profileEnabled = farmingEnabled = exchangeEnabled = storageSignalsEnabled = unlocksEnabled = true;
+        bossesEnabled = rewardsEnabled = houseEnabled = kingdomEnabled = showOverview = true;
+        set("pendingInitialCharacterExport", true);
+        varps.put(VarPlayerID.QP, 15);
+        varps.put(VarPlayerID.MISC_QUEST, 1);
+        bits.put(VarbitID.MISC_COFFERS, 40000);
+        bits.put(VarbitID.MISC_APPROVAL, 100);
+        bits.put(VarbitID.FARMING_BLOCKWEEDS, 2);
+        bits.put(VarbitID.FARMGUILD_CONTRACT_TYPE, 48);
+        bits.put(VarbitID.FARMING_TRANSMIT_A, 5);
+        bits.put(VarbitID.SLAYER_POINTS, 321);
+        varps.put(VarPlayerID.BIRDHOUSE_TRANSMIT_C, 9);
+        farmTick(15008);
+        farmTick(15008);
+        offer(0, net.runelite.api.GrandExchangeOfferState.BUYING);
+        farmTick(14650);
+        farmTick(14650);
+        JsonObject overview = saved(AccountOverview.FILE);
+        for (OptionalDataset dataset : OptionalDataset.ALL)
+        {
+            JsonObject doc = saved(dataset.file);
+            assertEquals(dataset.key, doc.get("kind").getAsString());
+            assertEquals(overview.get("login_id"), doc.get("login_id"));
+            assertEquals(doc.get("exported_at"), row(dataset.key).get("file_exported_at"));
+            assertEquals(dataset.key, 1, doc.get("schema_version").getAsInt());
+        }
+        String target = System.getProperty("characterExport.sampleDir");
+        if (target != null)
+        {
+            Path directory = Files.createDirectories(Path.of(target));
+            for (String name : new String[]{"character", "quests", "diaries", "combat_achievements", "inventory", "equipment", "account_overview"})
+            {
+                Files.writeString(directory.resolve(name + ".json"), saved(name + ".json").toString());
+            }
+            for (OptionalDataset dataset : OptionalDataset.ALL)
+            {
+                Files.writeString(directory.resolve(dataset.file), saved(dataset.file).toString());
+            }
+        }
+    }
 }

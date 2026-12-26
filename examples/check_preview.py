@@ -5,6 +5,9 @@ import json
 from jsonschema import Draft202012Validator
 
 from holdings import read_capture, totals
+from signal_reference import check as check_reference
+
+check_reference()
 
 root = Path(__file__).resolve().parents[1]
 schema = json.loads((root / "docs/holdings.schema.json").read_text(encoding="utf-8"))
@@ -40,3 +43,33 @@ assert index["datasets"]["holdings"]["holdings_login_id"] == holdings["login_id"
 assert index["datasets"]["character"]["status"] == "unknown"
 assert index["datasets"]["slayer_task"]["status"] == "disabled"
 print("Verified account overview schema and holdings link")
+
+from contracts import KEYS, SCHEMA, validate
+from overview import matches
+
+Draft202012Validator.check_schema(SCHEMA)
+sample = root / "build/account-preview"
+index = json.loads((sample / "account_overview.json").read_text(encoding="utf-8"))
+Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(index)
+fixture = root / "examples/fixtures"
+documents = json.loads((fixture / "legacy.json").read_text(encoding="utf-8"))
+for key in (KEYS - documents.keys()) | {"inventory", "equipment"}:
+    document = json.loads((sample / (key + ".json")).read_text(encoding="utf-8"))
+    assert matches(index, key, document), key
+    documents[key] = document
+assert set(documents) == KEYS == set(index["datasets"]) - {"holdings"}
+for key, document in documents.items():
+    validate(key, document)
+    # Older readers should accept additive fields. Incompatible majors fail.
+    validate(key, dict(document, future_field=True))
+    for broken in ({k: v for k, v in document.items() if k != "login_id"},
+                   dict(document, schema_version=2) if "schema_version" in document else {}):
+        try:
+            validate(key, broken)
+        except ValueError:
+            continue
+        raise AssertionError(key)
+for player in ("Juniper", "Pebble"):
+    for name in ("manifest", "holdings"):
+        validator.validate(json.loads((fixture / player / (name + ".json")).read_text(encoding="utf-8")))
+print(f"Verified {len(KEYS)} dataset contracts, paired revisions, schema failures and fictional accounts")

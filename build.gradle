@@ -91,4 +91,15 @@ tasks.register('holdingsPreview', JavaExec) {
 
 tasks.withType(Test).configureEach {
     systemProperty 'user.home', layout.buildDirectory.dir('test-home').get().asFile.absolutePath
+    def sampleDir = layout.buildDirectory.dir('account-preview').get().asFile
+    systemProperty 'characterExport.sampleDir', sampleDir.absolutePath
+    outputs.dir(sampleDir)
+}
+
+tasks.register('publicationSoak', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.dzwnk.exporter.PublicationSoak'
+    systemProperty 'user.home', layout.buildDirectory.dir('test-home').get().asFile.absolutePath
+    args providers.gradleProperty('soakSeconds').orElse('10').get()
 }

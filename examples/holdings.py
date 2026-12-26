@@ -18,10 +18,14 @@ def read_capture(directory, attempts=5):
             data = json.loads((directory / "holdings.json").read_text(encoding="utf-8"))
         except (FileNotFoundError, PermissionError, json.JSONDecodeError):
             continue
-        if manifest["schema_version"] != 1 or data["schema_version"] != 1:
+        if any(type(doc["schema_version"]) is not int or doc["schema_version"] != 1
+               for doc in (manifest, data)):
             raise ValueError("Unsupported holdings schema")
         if all(isinstance(data.get(key), str) and data[key] and manifest.get(key) == data[key]
                for key in ("login_id", "capture_id")):
+            if any(manifest["datasets"][name]["status"] != data["datasets"][name]["status"]
+                   for name in CONTAINERS):
+                raise ValueError("Inconsistent source status")
             return data
     raise RuntimeError("No matching snapshot. Check the folder, enable Local holdings API and Sync Available.")
 
@@ -36,7 +40,7 @@ def section_counts(name, section):
         quantity, owned = item["quantity"], item["owned_quantity"]
         placeholder = item.get("placeholder", False)
         if (any(type(n) is not int for n in (slot, item_id, quantity, owned))
-                or slot < 0 or slot in slots or quantity < 1
+                or item_id < 1 or slot < 0 or slot in slots or quantity < 1
                 or type(placeholder) is not bool
                 or owned != (0 if placeholder else quantity)):
             raise ValueError(f"Invalid or duplicate slot in {name}")
@@ -58,6 +62,13 @@ def totals(data):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--counts":
+        try:
+            counts = totals(read_capture(sys.argv[2], attempts=1))
+            print(len(counts), sum(counts.values()))
+        except (OSError, ValueError, RuntimeError, KeyError, TypeError, AttributeError):
+            sys.exit("Missing, stale or invalid holdings pair")
+        sys.exit(0)
     if len(sys.argv) != 2:
         sys.exit('Usage: python3 holdings.py "path/to/character-folder"')
     try:

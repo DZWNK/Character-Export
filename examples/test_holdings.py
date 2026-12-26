@@ -11,7 +11,8 @@ class ReaderTest(unittest.TestCase):
     def test_change_during_read(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp)
-            header = dict(schema_version=1, login_id="A", capture_id="new")
+            header = dict(schema_version=1, login_id="A", capture_id="new",
+                          datasets={k: dict(status="observed") for k in CONTAINERS})
             (path / "holdings.json").write_text(json.dumps(header))
             index = path / "manifest.json"
             index.write_text(json.dumps(dict(header, capture_id="old")))

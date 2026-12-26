@@ -77,12 +77,17 @@ def stage(root, info):
     return directory
 
 
-def check(root):
+def offline():
     info = build()
     for args in (["-m", "unittest", "discover", "-s", "examples"],
                  ["-m", "unittest", "discover", "-s", "harness"],
                  ["examples/check_preview.py"]):
         subprocess.run([sys.executable, "-B", *args], check=True)
+    return info
+
+
+def check(root):
+    info = offline()
     folder = stage(root, info)
     subprocess.run(script(folder / "Test-Holdings.ps1", "-JarPath", str("client.jar")), check=True)
     info["checked"] = time.time()
@@ -145,7 +150,22 @@ def main():
     commands.add_parser("verify", help="Repeat offline checks and verify live evidence for this exact build")
     commands.add_parser("overview", help="Check the current developer account overview and file revisions")
     commands.add_parser("logout-test", help="Replay instant logout against fictional data in WSL")
+    commands.add_parser("offline", help="Run local checks without Windows or a game client")
+    health = commands.add_parser("diagnose", help="Print aggregate file health without account details")
+    health.add_argument("folder")
+    health.add_argument("--task-folder")
+    readers = commands.add_parser("readers", help="Test fictional snapshots in four languages offline")
+    readers.add_argument("--portable", action="store_true", help="Run Python and JavaScript only")
     args = parser.parse_args()
+    if args.action == "diagnose":
+        from examples.diagnostics import main as diagnose
+        return diagnose(args.folder, args.task_folder)
+    if args.action == "offline":
+        offline()
+        return 0
+    if args.action == "readers":
+        command = [sys.executable, "-B", "examples/check_readers.py"]
+        return subprocess.call(command + (["--portable"] if args.portable else []))
     if args.action == "logout-test":
         subprocess.run(["./gradlew", "--offline", "--no-daemon", "test", "--rerun-tasks",
                         "--tests", "*.HoldingsIntegrationTest.*Logout*"], check=True)

@@ -15,3 +15,7 @@ Thumbs.db
 
 # Local dev harness log (written by the dev harness scripts)
 dev-harness.log
+
+# The standalone Rust sample uses the local offline crate cache.
+examples/rust/target/
+examples/rust/Cargo.lock

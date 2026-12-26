@@ -182,7 +182,15 @@ class MonitorTest(unittest.TestCase):
             when = index["published_at"]
             row.update(status="observed", last_observed=when, last_changed=when, file_exported_at=when)
             document = dict(plugin_version=version, login_id=index["login_id"], session_id="example",
-                            exported_at=when, kind=key, items=[], item_count=0, quests=[dict(state="FINISHED")], summary={"finished": 1})
+                            exported_at=when)
+            if key == "character":
+                document.update(account_name="Example", account_type="NORMAL", account_type_raw=0,
+                                quest_points=1, stats={}, world=301, game_state="LOGGED_IN", world_types=[])
+            elif key == "quests":
+                document.update(quests=[dict(id=1, name="Example", state="FINISHED")],
+                                summary=dict(finished=1, in_progress=0, not_started=0))
+            else:
+                document.update(kind=key, items=[], item_count=0, ownership="personal")
             (self.folder / row["file"]).write_text(json.dumps(document))
         path.write_text(json.dumps(index))
         self.assertEqual(0, check_overview(self.root, self.info))

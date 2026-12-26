@@ -1,6 +1,6 @@
 # Character Export
 
-A RuneLite plugin that writes your character's full state to local JSON files, for use by external tools.
+A RuneLite plugin that writes observed character data to local JSON files, for use by external tools.
 
 ## Account overview (preview)
 
@@ -8,6 +8,28 @@ Enable **Account overview** and click **Sync Available** to see which files
 belong to this login, what is missing and how to refresh it. The optional
 [local index](docs/account-overview.md) keeps the existing export paths.
 Run `./dev logout-test` for an offline replay of rapid logout without game input.
+
+## Optional account files
+
+Enable only the categories you need. All nine preview switches below start
+off. Use **Account overview** and **Sync Available** to inspect readiness.
+A file may be partial or unavailable until its source is observed.
+
+| File | Purpose |
+|---|---|
+| [slayer_profile.json](docs/slayer-profile.md) | Points, streaks, block slots and reward settings |
+| [unlocks.json](docs/unlocks.md) | Selected prayer, travel and reward unlock signals |
+| [storage_signals.json](docs/coverage.md) | Tool leprechaun and charge readings |
+| [farming.json](docs/farming.md) | Visited patches, contract signals and optional time estimates |
+| [house.json](docs/observations.md) | Jewellery box and portal nexus variables |
+| [rewards.json](docs/observations.md) | Selected balances and purchases |
+| [bosses.json](docs/observations.md) | Activity counters and available time signals |
+| [kingdom.json](docs/observations.md) | Miscellania approval and coffer readings |
+| [exchange.json](docs/observations.md) | Observed offer slots this login |
+
+Farming reveals visited areas. Exchange can include quantities and prices.
+Files remain on disk when disabled. The [reader guide](docs/consumers.md)
+covers schemas, privacy, fictional accounts, diagnostics and migration.
 
 ## Local holdings API (preview)
 
@@ -29,7 +51,7 @@ See the [coverage catalogue](docs/coverage.md) and [unlock guide](docs/unlocks.m
 
 | File | Trigger | Contents |
 |------|---------|----------|
-| `character.json` | Login, stat change | Skills (level, boosted level, XP), world, player name |
+| `character.json` | Login, stat change | Skills, combat level, quest points, account type, world and player name |
 | `quests.json` | Login, varbit change | All quest states (NOT_STARTED / IN_PROGRESS / FINISHED) + counts |
 | `diaries.json` | Login, varbit change, diary journal open | 12 areas × 4 tiers: completion flag, tasks-done count, named task list |
 | `combat_achievements.json` | Login, varbit change | Client tier counts and named tasks with catalogue checks |
