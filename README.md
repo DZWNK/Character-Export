@@ -165,11 +165,17 @@ Hover over a row for its timestamp or instructions.
 | Off | The source was disabled for this export. |
 | Failed | The write failed. Hover for details. |
 
-See **Additional Data** for optional observations. Use **Files & Tools**
-to copy the character folder path, the holdings path or a selected file path.
-The **Copy Item File Path** shortcut points to `holdings.json` and becomes available when the file exists, even if it is
-from an earlier session. Check timestamps before using it. Changing the
-selection or refreshing the list leaves the clipboard untouched.
+See **Additional Data** for optional observations.
+
+Under **Files & Tools**, use these buttons to copy a path to the clipboard.
+
+- **Copy Folder Path** copies the current character’s export folder path.
+- **Copy File Path** copies the path of the file selected in the dropdown.
+- **Copy Item File Path** copies the path to `holdings.json` when the file exists.
+  Check its timestamp because it may be from an earlier session.
+
+Only clicking a copy button changes the clipboard. Selecting a file or refreshing
+the list leaves it untouched. The plugin never opens files or folders for you.
 
 ## Safety model
 
