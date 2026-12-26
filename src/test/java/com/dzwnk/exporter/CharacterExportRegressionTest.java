@@ -6,6 +6,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import net.runelite.api.gameval.VarbitID;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -190,5 +191,46 @@ public class CharacterExportRegressionTest
         Assert.assertEquals(4, row.get("withdraw_doses"));
         Assert.assertEquals(2434, row.get("withdraw_item_id"));
         Assert.assertEquals(Boolean.FALSE, row.get("unfinished"));
+    }
+
+    @Test
+    public void combatCatalogueIncludesTheLastCompletionWord()
+    {
+        Assert.assertEquals(655, java.util.Arrays.stream(CharacterStateExporterPlugin.COMBAT_STRUCT_IDS).distinct().count());
+        Assert.assertEquals(5673, CharacterStateExporterPlugin.COMBAT_TASK_VARPS[654 / 32]);
+        Assert.assertTrue(CharacterStateExporterPlugin.isCombatTaskComplete(654, 1 << 14));
+        Assert.assertFalse(CharacterStateExporterPlugin.isCombatTaskComplete(654, 1 << 13));
+        Assert.assertTrue(CharacterStateExporterPlugin.isCombatTaskComplete(639, Integer.MIN_VALUE));
+    }
+
+    @Test
+    public void karamjaPartialProgressDoesNotCompleteMultiItemTasks()
+    {
+        for (int bit : new int[]{VarbitID.ATJUN_EASY_BANANA, VarbitID.ATJUN_EASY_SEAWEED, VarbitID.ATJUN_HARD_PALM})
+        {
+            Assert.assertFalse(CharacterStateExporterPlugin.karamjaTaskComplete(bit, 4));
+            Assert.assertTrue(CharacterStateExporterPlugin.karamjaTaskComplete(bit, 5));
+        }
+        Assert.assertTrue(CharacterStateExporterPlugin.karamjaTaskComplete(VarbitID.ATJUN_EASY_GOLD, 1));
+    }
+
+    @Test
+    public void allSidebarRowsHaveMatchingFilesLabelsAndHints() throws Exception
+    {
+        String[] keys = CharacterStateExporterPanel.DATASET_KEYS;
+        for (String field : new String[]{"DATASET_FILES", "DATASET_LABELS", "DATASET_HINTS", "DATASET_READY_HINTS"})
+        {
+            java.lang.reflect.Field f = CharacterStateExporterPanel.class.getDeclaredField(field);
+            f.setAccessible(true);
+            String[] values = (String[]) f.get(null);
+            Assert.assertEquals(field, keys.length, values.length);
+            if (field.equals("DATASET_FILES"))
+            {
+                for (int i = 0; i < keys.length; i++)
+                {
+                    Assert.assertEquals(keys[i] + ".json", values[i]);
+                }
+            }
+        }
     }
 }

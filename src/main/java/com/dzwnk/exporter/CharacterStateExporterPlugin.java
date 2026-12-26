@@ -111,7 +111,7 @@ public class CharacterStateExporterPlugin extends Plugin
 {
     private static final int BANK_FILLER_ID = 20594;
 
-    private static final String PLUGIN_VERSION = "0.6.0";
+    private static final String PLUGIN_VERSION = "0.7.0";
     private static final Path RUNELITE_DIR = RuneLite.RUNELITE_DIR.toPath().toAbsolutePath().normalize();
     private static final Path BASE_OUTPUT_DIR = RUNELITE_DIR.resolve("character-exporter").normalize();
     // Initialised in startUp() from the injected Gson to satisfy plugin-hub rules.
@@ -448,10 +448,28 @@ public class CharacterStateExporterPlugin extends Plugin
     private static final int CA_PARAM_NAME = 1308;
     private static final int CA_PARAM_TIER = 1310;
 
-    // Combat achievement varPlayers (20, covering all 637 tasks as bit-packed completion flags)
-    private static final int[] COMBAT_TASK_VARPS = {
-        3116, 3117, 3118, 3119, 3120, 3121, 3122, 3123, 3124, 3125,
-        3126, 3127, 3128, 3387, 3718, 3773, 3774, 4204, 4496, 4721,
+    static final int[] COMBAT_TASK_VARPS = {
+        VarPlayerID.CA_TASK_COMPLETED_0,
+        VarPlayerID.CA_TASK_COMPLETED_1,
+        VarPlayerID.CA_TASK_COMPLETED_2,
+        VarPlayerID.CA_TASK_COMPLETED_3,
+        VarPlayerID.CA_TASK_COMPLETED_4,
+        VarPlayerID.CA_TASK_COMPLETED_5,
+        VarPlayerID.CA_TASK_COMPLETED_6,
+        VarPlayerID.CA_TASK_COMPLETED_7,
+        VarPlayerID.CA_TASK_COMPLETED_8,
+        VarPlayerID.CA_TASK_COMPLETED_9,
+        VarPlayerID.CA_TASK_COMPLETED_10,
+        VarPlayerID.CA_TASK_COMPLETED_11,
+        VarPlayerID.CA_TASK_COMPLETED_12,
+        VarPlayerID.CA_TASK_COMPLETED_13,
+        VarPlayerID.CA_TASK_COMPLETED_14,
+        VarPlayerID.CA_TASK_COMPLETED_15,
+        VarPlayerID.CA_TASK_COMPLETED_16,
+        VarPlayerID.CA_TASK_COMPLETED_17,
+        VarPlayerID.CA_TASK_COMPLETED_18,
+        VarPlayerID.CA_TASK_COMPLETED_19,
+        VarPlayerID.CA_TASK_COMPLETED_20,
     };
 
     // Combat achievement tier names and completion varbits
@@ -459,73 +477,75 @@ public class CharacterStateExporterPlugin extends Plugin
     private static final int[] CA_TIER_COMPLETE_VARBITS = {12863, 12864, 12865, 12866, 12867, 12868};
     private static final int[] CA_TASK_COUNT_VARBITS = {12885, 12886, 12887, 12888, 12889, 12890};
 
-    // Combat achievement struct IDs: index = sortId (0–636), value = game cache structId
-    // Source: osrs-reldo/task-json-store tasks/COMBAT.min.json
-    private static final int[] COMBAT_STRUCT_IDS = {
-        327, 3164, 3168, 3172, 3173, 3175, 3177, 3179, 3180, 3181,     // 0–9
-        3216, 3220, 3538, 3260, 3261, 3262, 3269, 3271, 3274, 3302,     // 10–19
-        3314, 3600, 3317, 3346, 3419, 3421, 3422, 3425, 3427, 3493,     // 20–29
-        3496, 3497, 3500, 834, 836, 2625, 2628, 3060, 6382, 6387,       // 30–39
-        6408, 3539, 3165, 3166, 3167, 3174, 3176, 3178, 3186, 3188,     // 40–49
-        3201, 3203, 3210, 3212, 3213, 3217, 3218, 3219, 3237, 3270,     // 50–59
-        3272, 3273, 3303, 3304, 3305, 3306, 3313, 3318, 3322, 3337,     // 60–69
-        3341, 3344, 3347, 3350, 3363, 3373, 3420, 3423, 3424, 3184,     // 70–79
-        3494, 3499, 835, 837, 838, 917, 918, 925, 926, 1024,            // 80–89
-        1030, 1035, 1040, 2577, 2623, 3814, 6383, 6384, 6385, 6409,     // 90–99
-        6411, 328, 380, 399, 404, 410, 550, 3156, 3158, 3160,           // 100–109
-        3169, 3170, 3182, 3185, 3197, 3199, 3200, 3202, 3204, 3211,     // 110–119
-        3222, 3224, 3225, 3226, 3227, 3228, 3263, 3264, 3265, 3297,     // 120–129
-        3299, 3307, 3308, 3309, 3310, 3319, 3321, 3323, 3338, 3342,     // 130–139
-        3348, 3349, 3351, 3353, 3358, 3360, 3361, 3364, 3374, 3537,     // 140–149
-        3404, 3406, 3426, 3472, 3474, 3475, 3479, 3495, 3498, 4433,     // 150–159
-        4434, 4436, 4437, 4483, 920, 921, 924, 927, 928, 890,           // 160–169
-        919, 1025, 1028, 1031, 1036, 1037, 1039, 1042, 1043, 2535,      // 170–179
-        2626, 2627, 2630, 6386, 6388, 6412, 366, 388, 400, 405,         // 180–189
-        443, 3157, 3159, 3171, 3183, 3187, 3189, 3191, 3194, 3195,      // 190–199
-        3196, 3198, 3205, 3207, 3208, 3209, 3214, 3215, 3221, 3223,     // 200–209
-        3229, 3230, 3232, 3235, 3238, 3241, 3249, 3251, 3254, 3255,     // 210–219
-        3256, 3259, 3266, 3267, 3275, 3287, 3293, 3298, 3300, 3301,     // 220–229
-        3311, 3316, 3320, 3324, 3327, 3329, 3331, 3334, 3339, 3340,     // 230–239
-        3343, 3345, 3352, 3356, 3359, 3362, 3365, 3367, 3368, 3370,     // 240–249
-        3375, 3376, 3526, 3527, 3528, 3529, 3530, 3531, 3532, 3533,     // 250–259
-        3534, 3535, 3377, 3401, 3402, 3403, 3405, 3407, 3408, 3413,     // 260–269
-        3411, 3432, 3439, 3442, 3443, 3448, 3447, 3451, 3452, 3454,     // 270–279
-        3456, 3460, 3461, 3468, 3469, 3470, 3471, 3473, 3477, 3476,     // 280–289
-        3481, 3289, 3501, 3504, 3507, 304, 4137, 4139, 4435, 4440,      // 290–299
-        4441, 4402, 4403, 4397, 4421, 4423, 4430, 4404, 4407, 4410,     // 300–309
-        4424, 4480, 4484, 4478, 4487, 826, 791, 802, 813, 821,          // 310–319
-        786, 799, 810, 808, 916, 935, 938, 943, 970, 971,               // 320–329
-        972, 974, 1000, 1008, 1002, 1032, 1026, 1027, 1038, 1041,       // 330–339
-        3019, 4739, 4809, 4861, 999, 4558, 4566, 6410, 446, 602,        // 340–349
-        3190, 3192, 3193, 3206, 3231, 3233, 3236, 3239, 3242, 3243,     // 350–359
-        3245, 3247, 3250, 3252, 3253, 3257, 3268, 3276, 3277, 3278,     // 360–369
-        3279, 3280, 3281, 3282, 3284, 3286, 3288, 3290, 3292, 3295,     // 370–379
-        3312, 3325, 3328, 3332, 3335, 3355, 3366, 3369, 3371, 3390,     // 380–389
-        3384, 3380, 3385, 3386, 3382, 3387, 3391, 3388, 3381, 3389,     // 390–399
-        3393, 3395, 3397, 3399, 3378, 3409, 3410, 3412, 3416, 3418,     // 400–409
-        3428, 3430, 3431, 3433, 3435, 3437, 3440, 3444, 3445, 3446,     // 410–419
-        3449, 3450, 3453, 3455, 3457, 3458, 3459, 3462, 3466, 3464,     // 420–429
-        3486, 3502, 3505, 3508, 3509, 3511, 3521, 3536, 922, 940,       // 430–439
-        958, 959, 967, 4138, 4140, 4141, 4142, 4143, 4147, 4396,        // 440–449
-        4438, 4439, 4393, 4419, 4442, 4425, 4427, 4428, 4429, 4431,     // 450–459
-        4432, 4398, 4399, 4400, 4401, 4405, 4408, 4411, 4413, 4414,     // 460–469
-        4416, 4477, 4479, 4481, 4485, 4488, 4486, 807, 827, 792,        // 470–479
-        803, 816, 822, 789, 800, 811, 830, 829, 819, 818,               // 480–489
-        798, 794, 929, 933, 937, 939, 944, 973, 1001, 1003,             // 490–499
-        1005, 1007, 1010, 1011, 1029, 1033, 4740, 4810, 4857, 4859,     // 500–509
-        4860, 4556, 4559, 4560, 4565, 4567, 718, 1690, 3161, 3162,      // 510–519
-        3163, 3234, 3240, 3244, 3246, 3248, 3258, 3283, 3285, 3291,     // 520–529
-        3294, 3296, 3326, 3330, 3333, 3336, 3354, 3357, 3372, 3379,     // 530–539
-        3383, 3392, 3394, 3396, 3398, 3400, 3414, 3415, 3417, 3429,     // 540–549
-        3434, 3436, 3438, 3441, 3463, 3467, 3465, 3478, 3480, 3482,     // 550–559
-        3483, 3484, 3485, 3487, 3488, 3489, 3490, 3491, 3492, 3503,     // 560–569
-        3506, 3510, 3512, 3513, 3514, 3515, 3516, 3517, 3518, 3519,     // 570–579
-        3520, 3522, 3523, 3524, 3525, 931, 932, 950, 2860, 4144,        // 580–589
-        4145, 4146, 4394, 4395, 4418, 4420, 4443, 4422, 4426, 4406,     // 590–599
-        4409, 4412, 4415, 4417, 4489, 4482, 828, 793, 804, 817,         // 600–609
-        825, 790, 801, 812, 795, 820, 809, 831, 930, 934,               // 610–619
-        936, 942, 945, 1004, 1006, 1009, 1034, 4863, 4856, 4862,        // 620–629
-        4557, 4561, 4562, 4563, 4564, 4568, 4569,                       // 630–636
+    // osrs-reldo/task-json-store tasks/COMBAT.min.json @ dde6487e819498adc67b01bc47b191e9e69db6bf
+    // Sorted for display only. Completion bits use each struct's internal task ID.
+    static final int[] COMBAT_STRUCT_IDS = {
+        327, 3164, 3168, 3172, 3173, 3175, 3177, 3179, 3180, 3181,
+        3216, 3220, 3538, 3260, 3261, 3262, 3269, 3271, 3274, 3302,
+        3314, 3600, 3317, 3346, 3419, 3421, 3422, 3425, 3427, 3493,
+        3496, 3497, 3500, 834, 836, 2625, 2628, 3060, 6382, 6387,
+        6408, 3539, 3165, 3166, 3167, 3174, 3176, 3178, 3186, 3188,
+        3201, 3203, 3210, 3212, 3213, 3217, 3218, 3219, 3237, 3270,
+        3272, 3273, 3303, 3304, 3305, 3306, 3313, 3318, 3322, 3337,
+        3341, 3344, 3347, 3350, 3363, 3373, 3420, 3423, 3424, 3184,
+        3494, 3499, 835, 837, 838, 917, 918, 925, 926, 1024,
+        1030, 1035, 1040, 2577, 2623, 3814, 6383, 6384, 6385, 6409,
+        6411, 962, 1209, 1210, 1211, 328, 380, 399, 404, 410,
+        550, 3156, 3158, 3160, 3169, 3170, 3182, 3185, 3197, 3199,
+        3200, 3202, 3204, 3211, 3222, 3224, 3225, 3226, 3227, 3228,
+        3263, 3264, 3265, 3297, 3299, 3307, 3308, 3309, 3310, 3319,
+        3321, 3323, 3338, 3342, 3348, 3349, 3351, 3353, 3358, 3360,
+        3361, 3364, 3374, 3537, 3404, 3406, 3426, 3472, 3474, 3475,
+        3479, 3495, 3498, 4433, 4434, 4436, 4437, 4483, 920, 921,
+        924, 927, 928, 890, 919, 1025, 1028, 1031, 1036, 1037,
+        1039, 1042, 1043, 2535, 2626, 2627, 2630, 6386, 6388, 6412,
+        1190, 963, 1206, 1208, 366, 388, 400, 405, 443, 3157,
+        3159, 3171, 3183, 3187, 3189, 3191, 3194, 3195, 3196, 3198,
+        3205, 3207, 3208, 3209, 3214, 3215, 3221, 3223, 3229, 3230,
+        3232, 3235, 3238, 3241, 3249, 3251, 3254, 3255, 3256, 3259,
+        3266, 3267, 3275, 3287, 3293, 3298, 3300, 3301, 3311, 3316,
+        3320, 3324, 3327, 3329, 3331, 3334, 3339, 3340, 3343, 3345,
+        3352, 3356, 3359, 3362, 3365, 3367, 3368, 3370, 3375, 3376,
+        3526, 3527, 3528, 3529, 3530, 3531, 3532, 3533, 3534, 3535,
+        3377, 3401, 3402, 3403, 3405, 3407, 3408, 3413, 3411, 3432,
+        3439, 3442, 3443, 3448, 3447, 3451, 3452, 3454, 3456, 3460,
+        3461, 3468, 3469, 3470, 3471, 3473, 3477, 3476, 3481, 3289,
+        3501, 3504, 3507, 304, 4137, 4139, 4435, 4440, 4441, 4402,
+        4403, 4397, 4421, 4423, 4430, 4404, 4407, 4410, 4424, 4480,
+        4484, 4478, 4487, 826, 791, 802, 813, 821, 786, 799,
+        810, 808, 916, 935, 938, 943, 970, 971, 972, 974,
+        1000, 1008, 1002, 1032, 1026, 1027, 1038, 1041, 3019, 4739,
+        4809, 4861, 999, 4558, 4566, 6410, 1194, 1197, 1207, 1212,
+        446, 602, 3190, 3192, 3193, 3206, 3231, 3233, 3236, 3239,
+        3242, 3243, 3245, 3247, 3250, 3252, 3253, 3257, 3268, 3276,
+        3277, 3278, 3279, 3280, 3281, 3282, 3284, 3286, 3288, 3290,
+        3292, 3295, 3312, 3325, 3328, 3332, 3335, 3355, 3366, 3369,
+        3371, 3390, 3384, 3380, 3385, 3386, 3382, 3387, 3391, 3388,
+        3381, 3389, 3393, 3395, 3397, 3399, 3378, 3409, 3410, 3412,
+        3416, 3418, 3428, 3430, 3431, 3433, 3435, 3437, 3440, 3444,
+        3445, 3446, 3449, 3450, 3453, 3455, 3457, 3458, 3459, 3462,
+        3466, 3464, 3486, 3502, 3505, 3508, 3509, 3511, 3521, 3536,
+        922, 940, 958, 959, 967, 4138, 4140, 4141, 4142, 4143,
+        4147, 4396, 4438, 4439, 4393, 4419, 4442, 4425, 4427, 4428,
+        4429, 4431, 4432, 4398, 4399, 4400, 4401, 4405, 4408, 4411,
+        4413, 4414, 4416, 4477, 4479, 4481, 4485, 4488, 4486, 807,
+        827, 792, 803, 816, 822, 789, 800, 811, 830, 829,
+        819, 818, 798, 794, 929, 933, 937, 939, 944, 973,
+        1001, 1003, 1005, 1007, 1010, 1011, 1029, 1033, 4740, 4810,
+        4857, 4859, 4860, 4556, 4559, 4560, 4565, 4567, 1195, 1198,
+        1199, 1200, 1201, 718, 1690, 3161, 3162, 3163, 3234, 3240,
+        3244, 3246, 3248, 3258, 3283, 3285, 3291, 3294, 3296, 3326,
+        3330, 3333, 3336, 3354, 3357, 3372, 3379, 3383, 3392, 3394,
+        3396, 3398, 3400, 3414, 3415, 3417, 3429, 3434, 3436, 3438,
+        3441, 3463, 3467, 3465, 3478, 3480, 3482, 3483, 3484, 3485,
+        3487, 3488, 3489, 3490, 3491, 3492, 3503, 3506, 3510, 3512,
+        3513, 3514, 3515, 3516, 3517, 3518, 3519, 3520, 3522, 3523,
+        3524, 3525, 931, 932, 950, 2860, 4144, 4145, 4146, 4394,
+        4395, 4418, 4420, 4443, 4422, 4426, 4406, 4409, 4412, 4415,
+        4417, 4489, 4482, 828, 793, 804, 817, 825, 790, 801,
+        812, 795, 820, 809, 831, 930, 934, 936, 942, 945,
+        1004, 1006, 1009, 1034, 4863, 4856, 4862, 4557, 4561, 4562,
+        4563, 4564, 4568, 4569, 1196,
     };
 
     // Collection log interface and script IDs
@@ -584,6 +604,7 @@ public class CharacterStateExporterPlugin extends Plugin
     private final Map<String, Map<String, Object>> collectionLogCache = new ConcurrentHashMap<>();
 
     private volatile ExecutorService writer;
+    private final Map<ContainerKind, Item[]> pendingContainers = new java.util.EnumMap<>(ContainerKind.class);
     private volatile boolean pendingInitialCharacterExport;
     private volatile boolean pendingPotionStorageExport;
     private volatile boolean potionStorageAvailable;
@@ -662,6 +683,7 @@ public class CharacterStateExporterPlugin extends Plugin
     @Override
     protected void shutDown()
     {
+        flushContainers(true);
         clientToolbar.removeNavigation(navButton);
         debug("shutdown", "plugin shutting down");
         recordEvent("shutdown", "plugin_stopped", ImmutableMap.of());
@@ -679,15 +701,13 @@ public class CharacterStateExporterPlugin extends Plugin
         {
             if (!active.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS))
             {
-                log.warn("Character State Exporter writer did not drain within {}s; forcing shutdown",
+                log.warn("Character State Exporter writer did not drain within {}s; finishing pending writes asynchronously",
                     SHUTDOWN_TIMEOUT_SECONDS);
-                active.shutdownNow();
             }
         }
         catch (InterruptedException ex)
         {
             log.warn("Character State Exporter writer shutdown was interrupted", ex);
-            active.shutdownNow();
         }
     }
 
@@ -695,6 +715,14 @@ public class CharacterStateExporterPlugin extends Plugin
     public void onGameStateChanged(GameStateChanged event)
     {
         GameState gameState = event.getGameState();
+        if (gameState == GameState.LOGIN_SCREEN || gameState == GameState.HOPPING
+            || gameState == GameState.CONNECTION_LOST)
+        {
+            flushContainers(true);
+            lastExportAt.clear();
+            pendingPotionStorageExport = false;
+            potionStorageAvailable = false;
+        }
         debug("game_state", "GameStateChanged -> {}", gameState);
         recordEvent("game_state", "game_state_changed", ImmutableMap.of("game_state", gameState.name()));
 
@@ -736,6 +764,11 @@ public class CharacterStateExporterPlugin extends Plugin
             return;
         }
 
+        AtomicLong last = lastExportAt.get(POTION_STORAGE_FILE);
+        if (last != null && System.currentTimeMillis() - last.get() < CONTAINER_EXPORT_INTERVAL_MS)
+        {
+            return;
+        }
         pendingPotionStorageExport = false;
         exportPotionStorageSnapshot("potion_storage_changed");
     }
@@ -748,6 +781,15 @@ public class CharacterStateExporterPlugin extends Plugin
         if (currentAccountName == null)
         {
             resolveAccount();
+        }
+
+        if (client.getGameState() == GameState.LOGGED_IN && currentAccountName != null)
+        {
+            flushContainers(false);
+            if (pouchDirty && !pendingInitialCharacterExport)
+            {
+                exportRunePouch("game_tick");
+            }
         }
 
         if (!pendingInitialCharacterExport)
@@ -769,6 +811,7 @@ public class CharacterStateExporterPlugin extends Plugin
         pendingInitialCharacterExport = false;
         updateReadinessSnapshot();
         exportCharacterSnapshot("initial_game_tick");
+        exportRunePouch("initial_game_tick");
         exportSlayerTaskSnapshot(0L);
         requestObservabilityWrite(false);
     }
@@ -785,6 +828,15 @@ public class CharacterStateExporterPlugin extends Plugin
     @Subscribe
     public void onVarbitChanged(VarbitChanged event)
     {
+        int bit = event.getVarbitId();
+        for (int i = 0; i < RUNE_TYPES.length; i++)
+        {
+            if (bit == RUNE_TYPES[i] || bit == RUNE_AMOUNTS[i])
+            {
+                pouchDirty = true;
+                break;
+            }
+        }
         boolean anyExportNeeded = false;
 
         if (config.exportQuests())
@@ -955,7 +1007,7 @@ public class CharacterStateExporterPlugin extends Plugin
 
         for (ContainerKind kind : ContainerKind.values())
         {
-            if (!kind.isEnabled(config))
+            if (!kind.isEnabled(config) || (kind == ContainerKind.GROUP_STORAGE && !isGroupIronmanAccount()))
             {
                 continue;
             }
@@ -984,6 +1036,7 @@ public class CharacterStateExporterPlugin extends Plugin
             return;
         }
 
+        pendingContainers.clear();
         currentAccountName = name;
         Path dir = BASE_OUTPUT_DIR.resolve(name).normalize();
 
@@ -1319,7 +1372,8 @@ public class CharacterStateExporterPlugin extends Plugin
                     // The legacy Karamja varbits are already 1 while a tier is in progress,
                     // so work out completion from the individual tasks instead
                     karamjaTasks = buildKaramjaTaskList(t);
-                    tierComplete = karamjaTasks.stream().allMatch(task -> Boolean.TRUE.equals(task.get("complete")));
+                    tasksDone = (int) karamjaTasks.stream().filter(task -> Boolean.TRUE.equals(task.get("complete"))).count();
+                    tierComplete = tasksDone == karamjaTasks.size();
                 }
 
                 Map<String, Object> tierData = new LinkedHashMap<>();
@@ -1363,6 +1417,13 @@ public class CharacterStateExporterPlugin extends Plugin
         writeJson("diaries", DIARIES_FILE, payload);
     }
 
+    static boolean karamjaTaskComplete(int bit, int value)
+    {
+        int required = bit == VarbitID.ATJUN_EASY_BANANA || bit == VarbitID.ATJUN_EASY_SEAWEED
+            || bit == VarbitID.ATJUN_HARD_PALM ? 5 : 1;
+        return value >= required;
+    }
+
     private List<Map<String, Object>> buildKaramjaTaskList(int tier)
     {
         String[] names;
@@ -1387,10 +1448,7 @@ public class CharacterStateExporterPlugin extends Plugin
         for (int i = 0; i < names.length; i++)
         {
             // Bananas, seaweed and palm leaves count up to 5
-            int required = varbits[i] == VarbitID.ATJUN_EASY_BANANA
-                || varbits[i] == VarbitID.ATJUN_EASY_SEAWEED
-                || varbits[i] == VarbitID.ATJUN_HARD_PALM ? 5 : 1;
-            boolean complete = client.getVarbitValue(varbits[i]) >= required;
+            boolean complete = karamjaTaskComplete(varbits[i], client.getVarbitValue(varbits[i]));
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("name", names[i]);
             row.put("complete", complete);
@@ -1461,7 +1519,7 @@ public class CharacterStateExporterPlugin extends Plugin
 
             int varpIndex = task.id / 32;
             boolean complete = false;
-            if (varpIndex < COMBAT_TASK_VARPS.length)
+            if (task.id >= 0 && varpIndex < COMBAT_TASK_VARPS.length)
             {
                 int varpValue = client.getVarpValue(COMBAT_TASK_VARPS[varpIndex]);
                 complete = isCombatTaskComplete(task.id, varpValue);
@@ -1491,6 +1549,10 @@ public class CharacterStateExporterPlugin extends Plugin
                 {
                     tierTasksDone++;
                 }
+            }
+            if (combatTaskCache.isEmpty())
+            {
+                tierTasksDone = client.getVarbitValue(CA_TASK_COUNT_VARBITS[i]);
             }
             totalTasksDone += tierTasksDone;
 
@@ -2182,22 +2244,6 @@ public class CharacterStateExporterPlugin extends Plugin
             return;
         }
 
-        if (!acquireExportSlot(kind.getFileName(), minimumIntervalMs))
-        {
-            debug(kind.getDatasetKey(), "Throttled {} export reason={} minimumIntervalMs={}",
-                kind.getDatasetKey(), reason, minimumIntervalMs);
-            updateDatasetStatus(kind.getDatasetKey(), "throttled", "minimum_interval", ImmutableMap.of(
-                "reason", reason,
-                "minimum_interval_ms", minimumIntervalMs
-            ));
-            if (manualPanelRequest)
-            {
-                panel.markChecked(kind.getDatasetKey());
-            }
-            requestObservabilityWrite(false);
-            return;
-        }
-
         ItemContainer container = client.getItemContainer(kind.getInventoryId());
         if (container == null)
         {
@@ -2215,8 +2261,38 @@ public class CharacterStateExporterPlugin extends Plugin
             return;
         }
 
+        // Keep the latest observed contents even if the client clears the container on logout.
+        Item[] snapshot = container.getItems();
+        if (!acquireExportSlot(kind.getFileName(), minimumIntervalMs))
+        {
+            pendingContainers.put(kind, snapshot.clone());
+            return;
+        }
+        pendingContainers.remove(kind);
+        writeContainer(kind, reason, snapshot);
+    }
+
+    private void flushContainers(boolean sessionEnd)
+    {
+        pendingContainers.entrySet().removeIf(entry ->
+        {
+            ContainerKind kind = entry.getKey();
+            if (!kind.isEnabled(config))
+            {
+                return true;
+            }
+            if (!sessionEnd && !acquireExportSlot(kind.getFileName(), kind.getMinimumIntervalMs()))
+            {
+                return false;
+            }
+            writeContainer(kind, sessionEnd ? "session_end" : "trailing_change", entry.getValue());
+            return true;
+        });
+    }
+
+    private void writeContainer(ContainerKind kind, String reason, Item[] containerItems)
+    {
         List<Map<String, Object>> items = new ArrayList<>();
-        Item[] containerItems = container.getItems();
         for (int slot = 0; slot < containerItems.length; slot++)
         {
             Item item = containerItems[slot];
@@ -2231,7 +2307,8 @@ public class CharacterStateExporterPlugin extends Plugin
             }
             // Bank placeholders sit in the container with quantity 1 under their own placeholder id.
             // canonicalize() turns them into the real item, so record that they are placeholders first.
-            boolean placeholder = itemManager.getItemComposition(item.getId()).getPlaceholderTemplateId() != -1;
+            boolean placeholder = kind == ContainerKind.BANK
+                && itemManager.getItemComposition(item.getId()).getPlaceholderTemplateId() != -1;
 
             int canonicalId = itemManager.canonicalize(item.getId());
             Map<String, Object> row = new LinkedHashMap<>();
@@ -2259,6 +2336,49 @@ public class CharacterStateExporterPlugin extends Plugin
             "item_count", items.size()
         ));
         writeJson(kind.getDatasetKey(), kind.getFileName(), payload);
+    }
+
+    private boolean pouchDirty = true;
+    private static final int[] RUNE_TYPES = {
+        VarbitID.RUNE_POUCH_TYPE_1, VarbitID.RUNE_POUCH_TYPE_2, VarbitID.RUNE_POUCH_TYPE_3,
+        VarbitID.RUNE_POUCH_TYPE_4, VarbitID.RUNE_POUCH_TYPE_5, VarbitID.RUNE_POUCH_TYPE_6
+    };
+    private static final int[] RUNE_AMOUNTS = {
+        VarbitID.RUNE_POUCH_QUANTITY_1, VarbitID.RUNE_POUCH_QUANTITY_2, VarbitID.RUNE_POUCH_QUANTITY_3,
+        VarbitID.RUNE_POUCH_QUANTITY_4, VarbitID.RUNE_POUCH_QUANTITY_5, VarbitID.RUNE_POUCH_QUANTITY_6
+    };
+
+    private void exportRunePouch(String reason)
+    {
+        if (!config.exportRunePouch() || client.getGameState() != GameState.LOGGED_IN || currentAccountName == null)
+        {
+            if (isManualPanelReason(reason))
+            {
+                panel.markUnavailable("rune_pouch", "Unavailable", "Enable rune pouch export and log in.");
+            }
+            return;
+        }
+        pouchDirty = false;
+        EnumComposition runes = client.getEnum(EnumID.RUNEPOUCH_RUNE);
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (int i = 0; i < RUNE_TYPES.length; i++)
+        {
+            int type = client.getVarbitValue(RUNE_TYPES[i]);
+            int quantity = client.getVarbitValue(RUNE_AMOUNTS[i]);
+            if (type > 0 && quantity > 0)
+            {
+                int id = runes.getIntValue(type);
+                if (id > 0)
+                {
+                    items.add(ImmutableMap.of("slot", i, "id", id, "quantity", quantity, "name", safeItemName(id)));
+                }
+            }
+        }
+        Map<String, Object> payload = basePayload(reason);
+        payload.put("kind", "rune_pouch");
+        payload.put("items", items);
+        payload.put("item_count", items.size());
+        writeJson("rune_pouch", "rune_pouch.json", payload);
     }
 
     private void exportPotionStorageSnapshot(String reason)
@@ -2301,7 +2421,7 @@ public class CharacterStateExporterPlugin extends Plugin
             return;
         }
 
-        if (!acquireExportSlot(POTION_STORAGE_FILE, CONTAINER_EXPORT_INTERVAL_MS))
+        if (!acquireExportSlot(POTION_STORAGE_FILE, manualPanelRequest ? 0L : CONTAINER_EXPORT_INTERVAL_MS))
         {
             debug("potion_storage", "Throttled Potion Storage export reason={}", reason);
             updateDatasetStatus("potion_storage", "throttled", "minimum_interval", ImmutableMap.of("reason", reason));
@@ -2516,7 +2636,7 @@ public class CharacterStateExporterPlugin extends Plugin
         {
             try
             {
-                String previousStable = lastStablePayloadByFile.get(fileName);
+                String previousStable = lastStablePayloadByFile.get(outputPath.toString());
                 if (stableJson.equals(previousStable))
                 {
                     debug("writer", "Skipped write for {} because stable payload is unchanged", outputPath);
@@ -2532,7 +2652,7 @@ public class CharacterStateExporterPlugin extends Plugin
                 }
 
                 writeTextFileSync(outputPath, json + System.lineSeparator());
-                lastStablePayloadByFile.put(fileName, stableJson);
+                lastStablePayloadByFile.put(outputPath.toString(), stableJson);
                 warnedFailureKeys.remove("write:" + fileName);
 
                 debug("writer", "Wrote export file {}", outputPath);
@@ -2586,6 +2706,7 @@ public class CharacterStateExporterPlugin extends Plugin
         {
             exportCharacterSnapshot("manual_panel");
             exportSlayerTaskSnapshot(0L);
+            exportRunePouch("manual_panel");
             for (ContainerKind containerKind : ContainerKind.values())
             {
                 exportContainerSnapshot(containerKind, "manual_panel", 0L);
@@ -2838,7 +2959,7 @@ public class CharacterStateExporterPlugin extends Plugin
         readinessSnapshot.put("bank_container_present", client.getItemContainer(InventoryID.BANK) != null);
         readinessSnapshot.put("potion_storage_available", potionStorageAvailable);
         readinessSnapshot.put("seed_vault_container_present", client.getItemContainer(InventoryID.SEED_VAULT) != null);
-        readinessSnapshot.put("group_storage_container_present", client.getItemContainer(ContainerKind.GROUP_STORAGE.getInventoryId()) != null);
+        readinessSnapshot.put("group_storage_container_present", isGroupIronmanAccount() && client.getItemContainer(ContainerKind.GROUP_STORAGE.getInventoryId()) != null);
         readinessSnapshot.put("inventory_container_present", client.getItemContainer(InventoryID.INV) != null);
         readinessSnapshot.put("equipment_container_present", client.getItemContainer(InventoryID.WORN) != null);
         readinessSnapshot.put("world", client.getWorld());
@@ -3015,6 +3136,7 @@ public class CharacterStateExporterPlugin extends Plugin
     {
         BANK("bank", "bank.json", InventoryID.BANK, CONTAINER_EXPORT_INTERVAL_MS),
         SEED_VAULT("seed_vault", "seed_vault.json", InventoryID.SEED_VAULT, CONTAINER_EXPORT_INTERVAL_MS),
+        LOOTING_BAG("looting_bag", "looting_bag.json", InventoryID.LOOTING_BAG, CONTAINER_EXPORT_INTERVAL_MS),
         GROUP_STORAGE("group_storage", "group_storage.json", InventoryID.INV_GROUP_TEMP, CONTAINER_EXPORT_INTERVAL_MS),
         INVENTORY("inventory", "inventory.json", InventoryID.INV, INVENTORY_EXPORT_INTERVAL_MS),
         EQUIPMENT("equipment", "equipment.json", InventoryID.WORN, CONTAINER_EXPORT_INTERVAL_MS);
@@ -3060,6 +3182,8 @@ public class CharacterStateExporterPlugin extends Plugin
                     return config.exportBank();
                 case SEED_VAULT:
                     return config.exportSeedVault();
+                case LOOTING_BAG:
+                    return config.exportLootingBag();
                 case GROUP_STORAGE:
                     return config.exportGroupStorage();
                 case INVENTORY:
@@ -3084,6 +3208,8 @@ public class CharacterStateExporterPlugin extends Plugin
                 case "inventory":
                 case "inv":
                     return INVENTORY;
+                case "looting_bag":
+                    return LOOTING_BAG;
                 case "groupstorage":
                 case "group_storage":
                     return GROUP_STORAGE;

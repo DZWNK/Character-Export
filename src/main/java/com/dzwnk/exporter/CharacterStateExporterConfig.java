@@ -161,4 +161,24 @@ public interface CharacterStateExporterConfig extends Config
     {
         return false;
     }
+
+    @ConfigItem(
+        keyName = "exportRunePouch",
+        name = "Export rune pouch",
+        description = "Write rune pouch contents when available"
+    )
+    default boolean exportRunePouch()
+    {
+        return true;
+    }
+
+    @ConfigItem(
+        keyName = "exportLootingBag",
+        name = "Export looting bag",
+        description = "Write looting bag contents when available"
+    )
+    default boolean exportLootingBag()
+    {
+        return true;
+    }
 }

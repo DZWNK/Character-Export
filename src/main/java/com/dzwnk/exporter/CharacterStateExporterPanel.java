@@ -63,20 +63,20 @@ class CharacterStateExporterPanel extends PluginPanel
     private static final int BUTTON_WIDTH = 170;
     private static final String[] DATASET_FILES = {
         "bank.json", "potion_storage.json", "character.json", "diaries.json", "quests.json",
-        "inventory.json", "equipment.json", "seed_vault.json", "combat_achievements.json", "collection_log.json", "group_storage.json"
+        "inventory.json", "equipment.json", "seed_vault.json", "combat_achievements.json", "collection_log.json", "group_storage.json", "looting_bag.json", "rune_pouch.json"
     };
 
     static final String[] DATASET_KEYS = {
         "bank", "potion_storage", "character", "diaries", "quests",
-        "inventory", "equipment", "seed_vault", "combat_achievements", "collection_log", "group_storage"
+        "inventory", "equipment", "seed_vault", "combat_achievements", "collection_log", "group_storage", "looting_bag", "rune_pouch"
     };
     private static final String[] DATASET_LABELS = {
         "Bank", "Potions", "Stats", "Diaries", "Quests",
-        "Inventory", "Equipment", "Seed Vault", "Combat Tasks", "Collection Log", "Group Storage"
+        "Inventory", "Equipment", "Seed Vault", "Combat Tasks", "Collection Log", "Group Storage", "Looting Bag", "Rune Pouch"
     };
     private static final String[] DATASET_HINTS = {
         "Log in", "Log in", "Log in", "Log in", "Log in",
-        "Log in", "Log in", "Log in", "Log in", "Log in","Log in"
+        "Log in", "Log in", "Log in", "Log in", "Log in", "Log in", "Log in", "Log in"
     };
     private static final String[] DATASET_READY_HINTS = {
         "Open bank",
@@ -89,7 +89,7 @@ class CharacterStateExporterPanel extends PluginPanel
         "Open vault",
         "Sync or complete task",
         "Open log",
-        "Open storage"
+        "Open storage", "Open bag", "Sync or change runes"
     };
 
     enum SyncOutcome

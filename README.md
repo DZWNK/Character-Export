@@ -9,7 +9,7 @@ A RuneLite plugin that writes your character's full state to local JSON files, f
 | `character.json` | Login, stat change | Skills (level, boosted level, XP), world, player name |
 | `quests.json` | Login, varbit change | All quest states (NOT_STARTED / IN_PROGRESS / FINISHED) + counts |
 | `diaries.json` | Login, varbit change, diary journal open | 12 areas × 4 tiers: completion flag, tasks-done count, named task list |
-| `combat_achievements.json` | Login, varbit change | All 637 named combat tasks with individual completion, grouped by tier |
+| `combat_achievements.json` | Login, varbit change | 655 named combat tasks with individual completion, grouped by tier |
 | `collection_log.json` | Collection log entry viewed | Incremental per-page accumulation, organised by tab |
 | `bank.json` | Bank opened | Full bank contents with item names; placeholders are marked `"placeholder": true` and bank fillers are left out |
 | `potion_storage.json` | Potion Storage opened or changed | Stored potions with total doses and selected withdraw dose |
@@ -17,6 +17,13 @@ A RuneLite plugin that writes your character's full state to local JSON files, f
 | `group_storage.json` | Group storage opened or changed | Shared storage contents for Group Ironman accounts (including hardcore) |
 | `inventory.json` | Inventory changed | Carried items |
 | `equipment.json` | Equipment changed | Worn items |
+| `looting_bag.json` | Bag container changed | Contents when the client has loaded the bag |
+| `rune_pouch.json` | Login or pouch change | Rune IDs and quantities from up to six slots |
+
+For owned bank totals, skip rows with `"placeholder": true` before summing quantities.
+Rapid changes to a container keep the latest snapshot for a trailing write. Logout, hopping
+and disconnect flush pending snapshots before clearing session state. Unavailable containers
+keep their last saved data.
 
 ### Slayer task export
 
@@ -33,7 +40,7 @@ and assignment restrictions. An empty `task` object indicates that no assignment
 
 - **Diaries**: tier completion and tasks-done counts are always available. Named per-task lists require opening the diary journal in-game (all areas except Karamja, which has individual varbits). Widget-scraped data persists across sessions.
 - **Collection log**: requires physically opening each entry in the collection log. Data accumulates incrementally as you browse and persists across sessions.
-- **Potion Storage**: requires opening Potion Storage from the bank once per RuneLite session. Counts are exported as total doses because Potion Storage does not preserve individual vial sizes.
+- **Potion Storage**: requires opening Potion Storage from the bank to refresh doses. Counts are exported as total doses because Potion Storage does not preserve individual vial sizes.
 - **Quests**: only 3-state progress (not started / in progress / finished). Per-step progress is not exposed by the RuneLite API.
 
 ## Output location
@@ -85,9 +92,9 @@ This plugin uses only standard RuneLite plugin APIs. It does not:
 Requires JDK 11+, Gradle.
 
 ```bash
-gradle build         # compile and test
-gradle run           # launch RuneLite dev harness with the plugin loaded
-gradle shadowJar     # produce a runnable fat jar
+./gradlew build         # compile and test
+./gradlew run           # launch RuneLite dev harness with the plugin loaded
+./gradlew shadowJar     # produce a runnable fat jar
 ```
 
 Dev harness uses `--developer-mode` so the plugin loads without hub verification.
