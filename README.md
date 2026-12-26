@@ -11,7 +11,7 @@ A RuneLite plugin that writes your character's full state to local JSON files, f
 | `diaries.json` | Login, varbit change, diary journal open | 12 areas × 4 tiers: completion flag, tasks-done count, named task list |
 | `combat_achievements.json` | Login, varbit change | All 637 named combat tasks with individual completion, grouped by tier |
 | `collection_log.json` | Collection log entry viewed | Incremental per-page accumulation, organised by tab |
-| `bank.json` | Bank opened | Full bank contents with item names |
+| `bank.json` | Bank opened | Full bank contents with item names; placeholders are marked `"placeholder": true` and bank fillers are left out |
 | `seed_vault.json` | Seed vault opened | Full seed vault contents |
 | `inventory.json` | Inventory changed | Carried items |
 | `equipment.json` | Equipment changed | Worn items |
