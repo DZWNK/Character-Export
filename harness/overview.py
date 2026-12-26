@@ -8,7 +8,64 @@ from examples.overview import matches, read_overview
 from .monitor import probe, read_json, timestamp, validate_pair, verify_login_files
 
 
-def check_overview(root, info):
+def review_extras(folder, index, keys, defaults=False):
+    """Check opt-in boundaries and revision links without assuming membership."""
+    waiting = False
+    for key in sorted(keys):
+        row = index["datasets"].get(key)
+        if not row or row["enabled"] == defaults:
+            print(f"[WAIT] {key} setting does not match this test phase")
+            waiting = True
+            continue
+        if row.get("pending") or row.get("changes_after_tick"):
+            print(f"[WAIT] {key} update pending")
+            waiting = True
+            continue
+        if defaults:
+            if row["status"] != "disabled" or row.get("file_exported_at"):
+                raise ValueError(f"{key} disabled but still published")
+            continue
+        if row["status"] == "failed":
+            raise ValueError(f"{key} publication failed")
+        path = folder / (key + ".json")
+        if not path.is_file() or not row.get("file_exported_at"):
+            print(f"[WAIT] {key} needs a normal world and a completed tick")
+            waiting = True
+            continue
+        doc = read_json(path)
+        if (doc.get("login_id") != index["login_id"] or doc.get("exported_at") != row["file_exported_at"]
+                or doc.get("plugin_version") != index["plugin_version"]):
+            print(f"[WAIT] {key} revision changed")
+            waiting = True
+            continue
+        validate(key, doc)
+        unavailable = doc.get("available") is False
+        if unavailable != (row["status"] == "unknown"):
+            raise ValueError(f"{key} availability disagrees with the overview")
+        if key == "unlocks":
+            raw = doc["auto_weed_raw"]
+            if raw in (0, 1, 2) and (doc.get("auto_weed_purchased") != (raw > 0)
+                                      or doc.get("auto_weed_enabled") != (raw == 2)):
+                raise ValueError("Inconsistent Auto-weed state")
+        if key == "exchange" and bool(doc["slots"]) != doc["available"]:
+            raise ValueError("Inconsistent offer coverage")
+        if key == "kingdom" and not unavailable:
+            if doc["approval_percent"] != doc["signals"]["approval"] * 100 // 127:
+                raise ValueError("Inconsistent kingdom approval")
+        if key == "farming":
+            for group in ("birdhouses", "seaweed"):
+                for reading in doc[group].values():
+                    estimate = reading.get("estimated_ready_at")
+                    if estimate and (reading["state"] not in {"growing", "seeded"}
+                                     or timestamp(estimate) <= timestamp(reading["first_seen_at"])):
+                        raise ValueError("Inconsistent farming estimate")
+        print("[PASS]", key, "unavailable as reported" if unavailable else row["status"])
+    if not waiting:
+        print("[PASS] Optional settings off" if defaults else "[PASS] All optional file revisions matched")
+    return 2 if waiting else 0
+
+
+def check_overview(root, info, phase=None):
     work = root / "logs" / info["run"]
     states = [line[6:] for line in probe(work, info) if line.startswith("STATE ")]
     exports = root / "home/.runelite/character-exporter"
@@ -40,6 +97,12 @@ def check_overview(root, info):
         return 2
     verify_login_files(folder, character, info)
     print("[PASS] Matching login and overview schema, ended =", index["login_ended"])
+    if phase:
+        validate("character", character)
+        if not matches(index, "character", character):
+            print("[WAIT] Character revision changed")
+            return 2
+        return review_extras(folder, index, schema["properties"]["datasets"]["properties"], phase == "defaults")
     waiting = False
     for key, row in index["datasets"].items():
         state = row["status"]

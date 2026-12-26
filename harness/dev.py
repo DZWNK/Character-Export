@@ -148,6 +148,8 @@ def main():
     live = commands.add_parser("watch", help="Follow the current dev session")
     live.add_argument("--once", action="store_true", help="Inspect once and exit")
     commands.add_parser("verify", help="Repeat offline checks and verify live evidence for this exact build")
+    review = commands.add_parser("review", help="Check all nine optional exports for this developer login")
+    review.add_argument("--defaults", action="store_true", help="Check that all nine switches are off")
     commands.add_parser("overview", help="Check the current developer account overview and file revisions")
     commands.add_parser("logout-test", help="Replay instant logout against fictional data in WSL")
     commands.add_parser("offline", help="Run local checks without Windows or a game client")
@@ -183,6 +185,12 @@ def main():
         print("[WAIT] No tracked developer launch. Run ./dev launch.")
         return 2
     info = json.loads(path.read_text())
+    if args.action == "review":
+        if not JAR.exists() or digest(JAR) != info["sha256"]:
+            print("[WAIT] Current build does not match the tracked developer launch.")
+            return 2
+        from .overview import check_overview
+        return check_overview(root, info, "defaults" if args.defaults else "enabled")
     if args.action == "overview":
         from .overview import check_overview
         return check_overview(root, info)

@@ -93,8 +93,14 @@ def verify_login_files(folder, character, info):
                      and sum(t["complete"] for t in tiers) == summary["total_tiers_completed"])
             if summary["named_data_available"]:
                 valid &= all(len(t["tasks"]) == t["tasks_total"] and
-                             sum(task["complete"] for task in t["tasks"]) == t["tasks_completed"]
+                             sum(task["complete"] for task in t["tasks"]) == t.get("named_tasks_completed", t["tasks_completed"])
                              for t in tiers)
+            if "catalogue" in data:
+                catalogue = data["catalogue"]
+                loaded = sum(t["tasks_total"] for t in tiers)
+                aligned = all(t["named_tasks_completed"] == t["tasks_completed"] for t in tiers)
+                valid &= (loaded == catalogue["loaded"] and aligned == catalogue["counts_match"]
+                          and catalogue["consistent"] == (aligned and loaded == catalogue["expected"]))
         else:
             valid = data["kind"] == key and len(data["items"]) == data["item_count"]
             if key != "rune_pouch":
