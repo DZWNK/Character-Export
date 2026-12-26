@@ -79,6 +79,7 @@ public class HoldingsIntegrationTest
     private boolean bankEnabled = true;
     private int reads;
     private int xp;
+    private boolean unlocksEnabled;
     private boolean profileEnabled;
     private final Map<Integer, Integer> bits = new HashMap<>();
     private final Map<Integer, Integer> varps = new HashMap<>();
@@ -150,6 +151,7 @@ public class HoldingsIntegrationTest
         }));
         set("config", new CharacterStateExporterConfig()
         {
+            @Override public boolean exportUnlocks() { return unlocksEnabled; }
             @Override public boolean exportSlayerProfile() { return profileEnabled; }
             @Override public boolean exportOverview() { return showOverview; }
             @Override public boolean exportHoldings() { return optedIn; }
@@ -685,5 +687,30 @@ public class HoldingsIntegrationTest
         profileEnabled = false;
         tick();
         assertEquals("disabled", row("slayer_profile").get("status").getAsString());
+    }
+
+    @Test
+    public void distinguishesPurchasedFromEnabledAndUnknown() throws Exception
+    {
+        showOverview = true;
+        tick();
+        assertEquals("disabled", row("unlocks").get("status").getAsString());
+        unlocksEnabled = true;
+        bits.put(VarbitID.PRAYER_RIGOUR_UNLOCKED, 1);
+        bits.put(VarbitID.FARMING_BLOCKWEEDS, 1);
+        tick();
+        JsonObject first = saved("unlocks.json");
+        assertEquals(1, first.getAsJsonObject("prayers").get("rigour").getAsInt());
+        assertTrue(first.get("auto_weed_purchased").getAsBoolean());
+        assertFalse(first.get("auto_weed_enabled").getAsBoolean());
+        bits.put(VarbitID.FARMING_BLOCKWEEDS, 2);
+        changed(VarbitID.FARMING_BLOCKWEEDS, -1);
+        tick();
+        end(GameState.HOPPING);
+        assertTrue(saved("unlocks.json").get("auto_weed_enabled").getAsBoolean());
+        bits.put(VarbitID.FARMING_BLOCKWEEDS, 3);
+        clientState = GameState.LOGGED_IN;
+        tick();
+        assertFalse(saved("unlocks.json").has("auto_weed_purchased"));
     }
 }

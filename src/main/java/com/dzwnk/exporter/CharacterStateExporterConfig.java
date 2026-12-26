@@ -211,4 +211,14 @@ public interface CharacterStateExporterConfig extends Config
     {
         return false;
     }
+
+    @ConfigItem(
+        keyName = "exportUnlocks",
+        name = "Export permanent unlocks",
+        description = "Save prayer, travel and reward unlock signals separately from active settings."
+    )
+    default boolean exportUnlocks()
+    {
+        return false;
+    }
 }

@@ -10,6 +10,12 @@ enum OptionalDataset
         boolean enabled(CharacterStateExporterConfig c) { return c.exportSlayerProfile(); }
         boolean changed(int bit, int varp) { return SlayerProfile.changed(bit, varp); }
         Map<String, Object> capture(Client c) { return SlayerProfile.capture(c); }
+    },
+    UNLOCKS("unlocks", "Use Sync Available on a normal world.")
+    {
+        boolean enabled(CharacterStateExporterConfig c) { return c.exportUnlocks(); }
+        boolean changed(int bit, int varp) { return Unlocks.changed(bit, varp); }
+        Map<String, Object> capture(Client c) { return Unlocks.capture(c); }
     };
 
     static final OptionalDataset[] ALL = values();
