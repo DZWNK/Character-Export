@@ -14,6 +14,7 @@ A RuneLite plugin that writes your character's full state to local JSON files, f
 | `bank.json` | Bank opened | Full bank contents with item names; placeholders are marked `"placeholder": true` and bank fillers are left out |
 | `potion_storage.json` | Potion Storage opened or changed | Stored potions with total doses and selected withdraw dose |
 | `seed_vault.json` | Seed vault opened | Full seed vault contents |
+| `group_storage.json` | Group storage opened or changed | Shared storage contents for Group Ironman accounts (including hardcore) |
 | `inventory.json` | Inventory changed | Carried items |
 | `equipment.json` | Equipment changed | Worn items |
 
