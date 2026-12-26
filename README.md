@@ -2,6 +2,13 @@
 
 A RuneLite plugin that writes your character's full state to local JSON files, for use by external tools.
 
+## Account overview (preview)
+
+Enable **Account overview** and click **Sync Available** to see which files
+belong to this login, what is missing and how to refresh it. The optional
+[local index](docs/account-overview.md) keeps the existing export paths.
+Run `./dev logout-test` for an offline replay of rapid logout without game input.
+
 ## Local holdings API (preview)
 
 Enable **Local holdings API** in Character Export, keep bank, inventory and equipment
@@ -41,7 +48,7 @@ keep their last saved data.
 ### Slayer task export
 
 Enable **Export Slayer task** in Character Export settings. Once enabled, the current main-game
-assignment is recorded on login and by **Sync Available**. Progress is checked at most once every
+assignment is recorded on login and by **Sync Available**. Progress is checked on assignment changes and every
 30 seconds and an unchanged assignment is refreshed every five minutes while logged in.
 
 RuneLite manages this export at

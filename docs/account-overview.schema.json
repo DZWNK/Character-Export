@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Character Export account overview v1",
+  "type": "object",
+  "required": ["schema_version", "plugin_version", "login_id", "published_at", "login_ended", "datasets"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "plugin_version": {"type": "string"},
+    "login_id": {"type": "string", "format": "uuid"},
+    "published_at": {"type": "string", "format": "date-time"},
+    "login_ended": {"type": "boolean"},
+    "datasets": {
+      "type": "object",
+      "required": ["character", "quests", "diaries", "combat_achievements", "collection_log",
+        "bank", "inventory", "equipment", "group_storage", "seed_vault", "looting_bag",
+        "rune_pouch", "potion_storage", "slayer_task", "holdings"],
+      "additionalProperties": {"$ref": "#/$defs/entry"}
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": ["enabled", "status", "file", "location", "provenance", "refresh_hint"],
+      "properties": {
+        "pending": {"type": "boolean"},
+        "enabled": {"type": "boolean"},
+        "status": {"enum": ["unknown", "disabled", "partial", "cached", "observed", "failed"]},
+        "file": {"type": "string", "pattern": "^[a-z_]+[.]json$"},
+        "location": {"enum": ["account", "plugin_data"]},
+        "provenance": {"enum": ["direct", "observed", "derived"]},
+        "refresh_hint": {"type": "string", "minLength": 1},
+        "file_exported_at": {"type": "string", "format": "date-time"},
+        "last_observed": {"type": "string", "format": "date-time"},
+        "last_changed": {"type": "string", "format": "date-time"},
+        "item_count": {"type": "integer", "minimum": 0},
+        "capture_id": {"type": "string", "format": "uuid"},
+        "holdings_login_id": {"type": "string", "format": "uuid"},
+        "changes_after_tick": {"type": "boolean"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"enabled": {"const": false}}},
+          "then": {"properties": {"status": {"const": "disabled"}}},
+          "else": {"properties": {"status": {"not": {"const": "disabled"}}}}
+        },
+        {
+          "if": {"properties": {"status": {"enum": ["observed", "cached"]}}},
+          "then": {"required": ["last_observed"]}
+        }
+      ]
+    }
+  }
+}

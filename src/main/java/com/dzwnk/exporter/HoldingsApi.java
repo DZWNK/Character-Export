@@ -203,7 +203,7 @@ final class HoldingsApi
     static final class Capture
     {
         private final String summary;
-        private final Map<String, Object> manifest;
+        final Map<String, Object> manifest;
         private final Map<String, Object> holdings;
 
         private Capture(Map<String, Object> header, Map<String, Object> index, Map<String, Object> sections, String summary)

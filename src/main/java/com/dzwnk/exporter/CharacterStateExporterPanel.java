@@ -558,6 +558,11 @@ class CharacterStateExporterPanel extends PluginPanel
         return prefix + " " + localTime.format(DATE_TIME_FMT);
     }
 
+    void overviewAvailable()
+    {
+        SwingUtilities.invokeLater(this::refreshFileDropdown);
+    }
+
     private void refreshFileDropdown()
     {
         Path dir = currentOutputDir;
@@ -572,7 +577,7 @@ class CharacterStateExporterPanel extends PluginPanel
                     files.add(name);
                 }
             }
-            for (String name : new String[]{"holdings.json", "manifest.json"})
+            for (String name : new String[]{"holdings.json", "manifest.json", AccountOverview.FILE})
             {
                 if (Files.isRegularFile(dir.resolve(name)))
                 {

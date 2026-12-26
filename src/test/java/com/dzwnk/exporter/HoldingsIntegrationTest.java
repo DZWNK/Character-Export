@@ -70,11 +70,20 @@ public class HoldingsIntegrationTest
     private String playerName = "Example";
     private GameState clientState = GameState.LOGGED_IN;
     private boolean bankOpen;
+    private boolean pinVisible;
+    private String occupied = "";
+    private String capacity = "";
     private boolean optedIn;
     private boolean bankEnabled = true;
     private int reads;
+    private int xp;
+    private int questState = 1;
+    private long now = 10000;
+    private boolean showOverview;
     private final CharacterStateExporterPlugin plugin = new CharacterStateExporterPlugin()
     {
+        @Override long clockMillis() { return now; }
+
         @Override
         List<Map<String, Object>> containerRows(ContainerKind kind, Item[] raw)
         {
@@ -100,6 +109,9 @@ public class HoldingsIntegrationTest
     {
         Player player = stub(Player.class, (method, args) -> playerName);
         Widget bank = stub(Widget.class, (method, args) -> !bankOpen);
+        Widget used = stub(Widget.class, (method, args) -> method.equals("getText") ? occupied : !bankOpen);
+        Widget maximum = stub(Widget.class, (method, args) -> method.equals("getText") ? capacity : !bankOpen);
+        Widget pin = stub(Widget.class, (method, args) -> !pinVisible);
         set("client", stub(Client.class, (method, args) ->
         {
             switch (method)
@@ -107,19 +119,32 @@ public class HoldingsIntegrationTest
                 case "getGameState": return clientState;
                 case "getLocalPlayer": return player;
                 case "getItemContainer": return sources.get(args[0]);
+                case "getStructComposition": return null;
+                case "runScript": return null;
+                case "getIntStack": return new int[]{questState};
                 case "getWorld": return 301;
+                case "getWorldType": return java.util.EnumSet.noneOf(net.runelite.api.WorldType.class);
+                case "getBoostedSkillLevel": return 1;
+                case "getSkillExperience": return xp;
                 case "getVarbitValue":
                     assertEquals("No varbit access during startup", GameState.LOGGED_IN, clientState);
                     return 0;
                 case "getRealSkillLevel": return 1;
                 case "getWidget":
-                    assertEquals(InterfaceID.Bankmain.ITEMS, args[0]);
-                    return bank;
+                    switch ((int) args[0])
+                    {
+                        case InterfaceID.Bankmain.ITEMS: return bank;
+                        case InterfaceID.Bankmain.OCCUPIEDSLOTS: return used;
+                        case InterfaceID.Bankmain.CAPACITY: return maximum;
+                        case InterfaceID.BankpinKeypad.UNIVERSE: return pin;
+                        default: throw new AssertionError(args[0]);
+                    }
                 default: throw new AssertionError(method);
             }
         }));
         set("config", new CharacterStateExporterConfig()
         {
+            @Override public boolean exportOverview() { return showOverview; }
             @Override public boolean exportHoldings() { return optedIn; }
             @Override public boolean exportBank() { return bankEnabled; }
             @Override public boolean exportRunePouch() { return false; }
@@ -167,6 +192,245 @@ public class HoldingsIntegrationTest
         plugin.onItemContainerChanged(new ItemContainerChanged(id, sources.get(id)));
     }
 
+    private void stat(int value)
+    {
+        xp = value;
+        plugin.onStatChanged(new net.runelite.api.events.StatChanged(net.runelite.api.Skill.ATTACK, xp, 1, 1));
+    }
+
+    private JsonObject saved(String file) throws Exception
+    {
+        writer.submit(() -> {}).get(5, TimeUnit.SECONDS);
+        return gson.fromJson(Files.readString(folder.getRoot().toPath().resolve(file)), JsonObject.class);
+    }
+
+    private int savedXp() throws Exception
+    {
+        return saved("character.json").getAsJsonObject("stats").getAsJsonObject("Attack").get("experience").getAsInt();
+    }
+
+    @Test
+    public void lastStatSurvivesLogoutWithoutAnotherTick() throws Exception
+    {
+        stat(1);
+        stat(2);
+        stat(3);
+        clientState = GameState.LOGIN_SCREEN;
+        GameStateChanged logout = new GameStateChanged();
+        logout.setGameState(clientState);
+        plugin.onGameStateChanged(logout);
+        assertEquals(3, savedXp());
+    }
+
+    private void end(GameState state)
+    {
+        clientState = state;
+        GameStateChanged event = new GameStateChanged();
+        event.setGameState(state);
+        plugin.onGameStateChanged(event);
+    }
+
+    @Test
+    public void instantLogoutDrainsBlockedWriterAndLatestArrowTransfer() throws Exception
+    {
+        optedIn = true;
+        showOverview = true;
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.Future<Boolean> blocked = writer.submit(() -> release.await(10, TimeUnit.SECONDS));
+        try
+        {
+            Item arrows = new Item(882, 25);
+            update(InventoryID.INV);
+            update(InventoryID.WORN, arrows);
+            stat(1);
+            plugin.onGameTick(new GameTick());
+            for (int i = 0; i < 25; i++)
+            {
+                update(InventoryID.INV, arrows);
+                update(InventoryID.WORN);
+                stat(100 + i);
+                plugin.onGameTick(new GameTick());
+                if (i != 24)
+                {
+                    update(InventoryID.INV);
+                    update(InventoryID.WORN, arrows);
+                }
+            }
+            end(GameState.LOGIN_SCREEN);
+            assertFalse(Files.exists(folder.getRoot().toPath().resolve("inventory.json")));
+        }
+        finally
+        {
+            release.countDown();
+        }
+        assertTrue(blocked.get(5, TimeUnit.SECONDS));
+        assertEquals(124, savedXp());
+        JsonObject snapshot = saved("holdings.json").getAsJsonObject("datasets");
+        JsonObject inv = saved("inventory.json");
+        assertEquals(25, inv.getAsJsonArray("items").get(0).getAsJsonObject().get("owned_quantity").getAsInt());
+        assertEquals(inv.get("items"), snapshot.getAsJsonObject("inventory").get("items"));
+        assertEquals(0, saved("equipment.json").get("item_count").getAsInt());
+        assertEquals(saved("equipment.json").get("items"), snapshot.getAsJsonObject("equipment").get("items"));
+        JsonObject overview = saved(AccountOverview.FILE);
+        assertTrue(overview.get("login_ended").getAsBoolean());
+        assertEquals(inv.get("login_id"), overview.get("login_id"));
+        assertEquals(saved("holdings.json").get("capture_id"),
+            overview.getAsJsonObject("datasets").getAsJsonObject("holdings").get("capture_id"));
+    }
+
+    @Test
+    public void beforeTickLogoutPreservesLegacyFilesAndLastCompletedCapture() throws Exception
+    {
+        optedIn = true;
+        showOverview = true;
+        update(InventoryID.WORN, new Item(882, 25));
+        update(InventoryID.INV);
+        JsonObject before = tick();
+        update(InventoryID.INV, new Item(882, 25));
+        update(InventoryID.WORN);
+        end(GameState.LOGIN_SCREEN);
+        assertEquals(1, saved("inventory.json").get("item_count").getAsInt());
+        assertEquals(0, saved("equipment.json").get("item_count").getAsInt());
+        assertEquals(before, saved("holdings.json"));
+        assertTrue(row("holdings").get("changes_after_tick").getAsBoolean());
+    }
+
+    @Test
+    public void silenceAfterBurstPublishesOnlyLastStat() throws Exception
+    {
+        stat(1);
+        stat(2);
+        stat(3);
+        assertEquals(1, savedXp());
+        now += 1000;
+        tick();
+        assertEquals(3, savedXp());
+        assertFalse(Files.exists(folder.getRoot().toPath().resolve(AccountOverview.FILE)));
+    }
+
+    private JsonObject row(String key) throws Exception
+    {
+        return saved(AccountOverview.FILE).getAsJsonObject("datasets").getAsJsonObject(key);
+    }
+
+    @Test
+    public void questBurstSurvivesLogoutInsideCooldown() throws Exception
+    {
+        showOverview = true;
+        net.runelite.api.events.VarbitChanged change = new net.runelite.api.events.VarbitChanged();
+        change.setVarbitId(999999);
+        change.setVarpId(-1);
+        plugin.onVarbitChanged(change);
+        tick();
+        assertEquals(0, saved("quests.json").getAsJsonObject("summary").get("finished").getAsInt());
+        questState = 2;
+        plugin.onVarbitChanged(change);
+        plugin.onVarbitChanged(change);
+        tick();
+        end(GameState.LOGIN_SCREEN);
+        assertEquals(net.runelite.api.Quest.values().length,
+            saved("quests.json").getAsJsonObject("summary").get("finished").getAsInt());
+        assertEquals("cached", row("quests").get("status").getAsString());
+    }
+
+    @Test
+    public void overviewTracksSettingsEmptyBankIdleAndHop() throws Exception
+    {
+        showOverview = true;
+        optedIn = true;
+        tick();
+        assertEquals("unknown", row("bank").get("status").getAsString());
+        assertEquals("disabled", row("slayer_task").get("status").getAsString());
+        bankOpen = true;
+        update(InventoryID.BANK);
+        tick();
+        assertEquals(0, row("bank").get("item_count").getAsInt());
+        assertEquals("observed", row("bank").get("status").getAsString());
+        JsonObject first = saved(AccountOverview.FILE);
+        tick();
+        assertEquals(first, saved(AccountOverview.FILE));
+        bankOpen = false;
+        tick();
+        assertEquals("cached", row("bank").get("status").getAsString());
+        bankEnabled = false;
+        tick();
+        assertEquals("disabled", row("bank").get("status").getAsString());
+        assertFalse(row("bank").has("item_count"));
+        bankEnabled = true;
+        tick();
+        assertEquals("unknown", row("bank").get("status").getAsString());
+        end(GameState.HOPPING);
+        assertTrue(saved(AccountOverview.FILE).get("login_ended").getAsBoolean());
+        clientState = GameState.LOGGED_IN;
+        tick();
+        assertNotEquals(first.get("login_id"), saved(AccountOverview.FILE).get("login_id"));
+        assertEquals("unknown", row("bank").get("status").getAsString());
+    }
+
+    @Test
+    public void failedPublicationDoesNotAdvanceOverview() throws Exception
+    {
+        showOverview = true;
+        Path target = folder.getRoot().toPath().resolve("inventory.json");
+        Files.createDirectory(target);
+        update(InventoryID.INV, new Item(882, 3));
+        tick();
+        assertEquals("failed", row("inventory").get("status").getAsString());
+        assertFalse(row("inventory").has("last_observed"));
+        Files.delete(target);
+        now += 5000;
+        update(InventoryID.INV, new Item(882, 3));
+        tick();
+        assertEquals("observed", row("inventory").get("status").getAsString());
+        assertEquals(saved("inventory.json").get("login_id"), saved(AccountOverview.FILE).get("login_id"));
+    }
+
+    @Test
+    public void overviewMarksPendingInventoryUntilItIsActuallyWritten() throws Exception
+    {
+        showOverview = true;
+        update(InventoryID.INV);
+        tick();
+        JsonObject first = row("inventory");
+        update(InventoryID.INV, new Item(882, 25));
+        tick();
+        JsonObject waiting = row("inventory");
+        assertTrue(waiting.get("pending").getAsBoolean());
+        assertEquals("cached", waiting.get("status").getAsString());
+        assertEquals(first.get("file_exported_at"), waiting.get("file_exported_at"));
+        now += 5000;
+        tick();
+        JsonObject current = row("inventory");
+        assertFalse(current.get("pending").getAsBoolean());
+        assertEquals("observed", current.get("status").getAsString());
+        assertEquals(saved("inventory.json").get("exported_at"), current.get("file_exported_at"));
+        assertEquals(1, current.get("item_count").getAsInt());
+    }
+
+    @Test
+    public void delayedAccountResolutionPublishesInitialProgressWithoutSync() throws Exception
+    {
+        showOverview = true;
+        set("currentAccountName", null);
+        set("accountOutputDir", null);
+        set("pendingInitialCharacterExport", true);
+        playerName = null;
+        tick();
+        assertFalse(Files.exists(folder.getRoot().toPath().resolve(AccountOverview.FILE)));
+        playerName = "Example";
+        set("currentAccountName", playerName);
+        set("accountOutputDir", folder.getRoot().toPath());
+        tick();
+        JsonObject index = saved(AccountOverview.FILE);
+        for (String key : new String[]{"character", "quests", "diaries", "combat_achievements"})
+        {
+            assertNotEquals(key, "unknown", row(key).get("status").getAsString());
+            assertEquals(index.get("login_id"), saved(key + ".json").get("login_id"));
+        }
+        assertEquals("observed", row("quests").get("status").getAsString());
+        assertEquals("partial", row("diaries").get("status").getAsString());
+    }
+
     @Test
     public void readinessWaitsForLoginBeforeReadingAccountType() throws Exception
     {
@@ -177,6 +441,88 @@ public class HoldingsIntegrationTest
             clientState = state;
             update.invoke(plugin);
         }
+    }
+
+    private JsonObject bankTick() throws Exception
+    {
+        return tick().getAsJsonObject("datasets").getAsJsonObject("bank");
+    }
+
+    @Test
+    public void freshEmptyBankWithoutContainerNeedsStableVisibleZero() throws Exception
+    {
+        showOverview = optedIn = true;
+        ItemContainer source = sources.remove(InventoryID.BANK);
+        JsonObject before = tick();
+        bankOpen = true;
+        JsonObject loading = tick();
+        assertNotEquals(before.get("capture_id"), loading.get("capture_id"));
+        occupied = "0";
+        capacity = "460";
+        assertEquals("unknown", bankTick().get("status").getAsString());
+        assertEquals("unknown", bankTick().get("status").getAsString());
+        JsonObject bank = bankTick();
+        assertEquals("observed", bank.get("status").getAsString());
+        assertEquals(0, bank.getAsJsonArray("items").size());
+        assertEquals(0, saved("bank.json").get("item_count").getAsInt());
+        assertEquals("observed", row("bank").get("status").getAsString());
+        assertEquals("observed", row("holdings").get("status").getAsString());
+        assertEquals("observed", row("bank").get("provenance").getAsString());
+        assertEquals("visible_bank_counter", saved("bank.json").get("source").getAsString());
+        JsonObject snapshot = saved("holdings.json");
+        assertEquals(snapshot, tick());
+        sources.put(InventoryID.BANK, source);
+        items.put(InventoryID.BANK, new Item[]{new Item(101, 1)});
+        assertEquals(1, bankTick().getAsJsonArray("items").size());
+        bankOpen = false;
+        assertEquals("cached", bankTick().get("status").getAsString());
+    }
+
+    @Test
+    public void unavailableBankCannotBeMistakenForEmpty() throws Exception
+    {
+        showOverview = optedIn = true;
+        sources.remove(InventoryID.BANK);
+        bankOpen = true;
+        occupied = "0";
+        capacity = "460";
+        pinVisible = true;
+        for (int i = 0; i < 4; i++) assertEquals("unknown", bankTick().get("status").getAsString());
+        pinVisible = false;
+        for (String text : new String[]{"", "0", "Loading", "460"})
+        {
+            capacity = text;
+            occupied = text.equals("460") ? "1" : "0";
+            for (int i = 0; i < 4; i++) assertEquals("unknown", bankTick().get("status").getAsString());
+        }
+        occupied = "0";
+        tick();
+        tick();
+        bankOpen = false;
+        tick();
+        bankOpen = true;
+        assertEquals("unknown", bankTick().get("status").getAsString());
+        assertFalse(Files.exists(folder.getRoot().toPath().resolve("bank.json")));
+    }
+
+    @Test
+    public void aMissingContainerCannotEraseAnObservedBank() throws Exception
+    {
+        showOverview = optedIn = bankOpen = true;
+        items.put(InventoryID.BANK, new Item[]{new Item(101, 7)});
+        assertEquals("observed", bankTick().get("status").getAsString());
+        JsonObject first = saved("bank.json");
+        sources.remove(InventoryID.BANK);
+        occupied = "0";
+        capacity = "460";
+        for (int i = 0; i < 5; i++)
+        {
+            JsonObject bank = bankTick();
+            assertEquals("cached", bank.get("status").getAsString());
+            assertEquals(7, bank.getAsJsonArray("items").get(0).getAsJsonObject().get("quantity").getAsInt());
+        }
+        assertEquals(first, saved("bank.json"));
+        assertEquals("cached", row("bank").get("status").getAsString());
     }
 
     @Test

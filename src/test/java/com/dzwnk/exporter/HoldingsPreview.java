@@ -71,7 +71,12 @@ public final class HoldingsPreview
         Arrays.setAll(BANK, index -> new Item(index + 1, 1));
         HoldingsApi api = new HoldingsApi();
         sample(api, false, 1).publish(dir.resolve("unknown"), GSON);
-        sample(api, true, 1).publish(dir.resolve("observed"), GSON);
+        HoldingsApi.Capture observed = sample(api, true, 1);
+        observed.publish(dir.resolve("observed"), GSON);
+        AccountOverview overview = new AccountOverview();
+        overview.holdings(observed.manifest);
+        overview.publish(dir.resolve("observed"), GSON,
+            java.util.Set.of("holdings", "character", "quests", "bank", "inventory", "equipment"), java.util.Set.of(), true, false);
         sample(api, false, 1).publish(dir.resolve("cached"), GSON);
         api.capture(CharacterStateExporterPlugin.PLUGIN_VERSION, Instant.now(),
             EnumSet.noneOf(ContainerKind.class), false, kind -> EMPTY, HoldingsPreview::rows)

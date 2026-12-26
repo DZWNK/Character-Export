@@ -168,3 +168,30 @@ class MonitorTest(unittest.TestCase):
         for stamp, expected in (("09:59", set()), ("10:01", {"swap"})):
             active.write_text(json.dumps(dict(exported_at=f"2020-01-01T{stamp}:00Z")))
             self.assertEqual(expected, resume_steps(report, self.work, active, data))
+
+    @patch("builtins.print")
+    def test_overview_rejects_unrelated_revision_and_requires_final_marker(self, output):
+        from harness.overview import check_overview
+        index = read_json(Path("build/holdings-preview/observed/account_overview.json"))
+        path = self.folder / "account_overview.json"
+        log = self.work / "probe.log"
+        version = self.info["version"]
+        log.write_text(f"time START test {version}\ntime STATE LOGGED_IN\n")
+        for key in ("character", "quests", "inventory", "equipment"):
+            row = index["datasets"][key]
+            when = index["published_at"]
+            row.update(status="observed", last_observed=when, last_changed=when, file_exported_at=when)
+            document = dict(plugin_version=version, login_id=index["login_id"], session_id="example",
+                            exported_at=when, kind=key, items=[], item_count=0, quests=[dict(state="FINISHED")], summary={"finished": 1})
+            (self.folder / row["file"]).write_text(json.dumps(document))
+        path.write_text(json.dumps(index))
+        self.assertEqual(0, check_overview(self.root, self.info))
+        with log.open("a") as stream:
+            stream.write("time STATE LOGIN_SCREEN\n")
+        self.assertEqual(2, check_overview(self.root, self.info))
+        index["login_ended"] = True
+        path.write_text(json.dumps(index))
+        self.assertEqual(0, check_overview(self.root, self.info))
+        document["login_id"] = "other"
+        (self.folder / "equipment.json").write_text(json.dumps(document))
+        self.assertEqual(2, check_overview(self.root, self.info))

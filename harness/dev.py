@@ -143,7 +143,14 @@ def main():
     live = commands.add_parser("watch", help="Follow the current dev session")
     live.add_argument("--once", action="store_true", help="Inspect once and exit")
     commands.add_parser("verify", help="Repeat offline checks and verify live evidence for this exact build")
+    commands.add_parser("overview", help="Check the current developer account overview and file revisions")
+    commands.add_parser("logout-test", help="Replay instant logout against fictional data in WSL")
     args = parser.parse_args()
+    if args.action == "logout-test":
+        subprocess.run(["./gradlew", "--offline", "--no-daemon", "test", "--rerun-tasks",
+                        "--tests", "*.HoldingsIntegrationTest.*Logout*"], check=True)
+        print("[PASS] Instant logout replay with fictional data. No client input.")
+        return 0
     root = windows_root()
     if args.action == "launch":
         return launch(root)
@@ -156,6 +163,9 @@ def main():
         print("[WAIT] No tracked developer launch. Run ./dev launch.")
         return 2
     info = json.loads(path.read_text())
+    if args.action == "overview":
+        from .overview import check_overview
+        return check_overview(root, info)
     if result and result["sha256"] != info["sha256"]:
         print("[WAIT] Build changed. Launch this build before live verification.")
         return 2

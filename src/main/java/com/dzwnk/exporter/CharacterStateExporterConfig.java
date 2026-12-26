@@ -191,4 +191,14 @@ public interface CharacterStateExporterConfig extends Config
     {
         return false;
     }
+
+    @ConfigItem(
+        keyName = "exportOverview",
+        name = "Account overview",
+        description = "Write account_overview.json with local file availability, login identity and refresh hints"
+    )
+    default boolean exportOverview()
+    {
+        return false;
+    }
 }

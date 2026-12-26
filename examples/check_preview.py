@@ -28,3 +28,15 @@ for state in ("unknown", "observed", "cached", "disabled"):
         else:
             raise AssertionError(f"Reader trusted {state} bank")
 print("Verified 8 JSON documents and all four reader outcomes")
+
+schema = json.loads((root / "docs/account-overview.schema.json").read_text(encoding="utf-8"))
+Draft202012Validator.check_schema(schema)
+preview = root / "build/holdings-preview/observed"
+index = json.loads((preview / "account_overview.json").read_text(encoding="utf-8"))
+Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(index)
+holdings = read_capture(preview)
+assert index["datasets"]["holdings"]["capture_id"] == holdings["capture_id"]
+assert index["datasets"]["holdings"]["holdings_login_id"] == holdings["login_id"]
+assert index["datasets"]["character"]["status"] == "unknown"
+assert index["datasets"]["slayer_task"]["status"] == "disabled"
+print("Verified account overview schema and holdings link")

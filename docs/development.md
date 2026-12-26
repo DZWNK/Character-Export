@@ -30,3 +30,20 @@ The root is `%USERPROFILE%\character-export-dev`. The script copies only the all
 The local WSL build/dev directory holds checked.json and latest.json. A clean build that removes these records requires another tracked launch. A changed jar needs a new launch. A second launch while the client is alive is refused. Close only the development window before starting a new build. Check launcher.log and the probe on startup failures. If a previously active client has exited, watch reports recorded observations and cannot collect new ones. A file timestamp alone is insufficient proof of a live export.
 
 Use [the API reference](holdings.md) for document semantics and synthetic preview checks.
+
+## Account overview tests
+
+Run `./dev logout-test` to replay fast logout offline with fictional data and
+a fixed clock. This needs only the WSL build cache. Tests hold the writer,
+transfer arrows, deliver rapid stat and quest updates, and check both sides
+of the final game tick. No live keybind or timed input is needed.
+
+For live checks launch and watch as above. Enable **Account overview** and
+**Local holdings API** along with character, quests, inventory, equipment and
+bank. Click **Sync Available** before opening the bank. Run `./dev overview`
+between actions. Check the unknown bank, open and close it, disable and
+restore equipment, sync again, make a small XP gain, hop, sync and log out
+at a normal pace. Confirm the final overview marks the login ended. Use
+the next character to check a different login and separate directory.
+The overview check validates file revisions. The original `verify` command
+still requires the full holdings sequence including a swap and reopen.
