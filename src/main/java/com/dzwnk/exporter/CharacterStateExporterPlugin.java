@@ -610,6 +610,7 @@ public class CharacterStateExporterPlugin extends Plugin
     private final Map<String, Map<String, Object>> collectionLogCache = new ConcurrentHashMap<>();
 
     private final Map<String, PendingExport> pendingExports = new LinkedHashMap<>();
+    private Farming farming = new Farming();
     private final EnumSet<OptionalDataset> dirtyExtras = EnumSet.noneOf(OptionalDataset.class);
     private final EnumSet<OptionalDataset> activeExtras = EnumSet.noneOf(OptionalDataset.class);
     private boolean identityDirty;
@@ -735,6 +736,7 @@ public class CharacterStateExporterPlugin extends Plugin
     public void onGameStateChanged(GameStateChanged event)
     {
         GameState gameState = event.getGameState();
+        farming.leavingRegion();
         if (gameState == GameState.LOGIN_SCREEN || gameState == GameState.HOPPING
             || gameState == GameState.CONNECTION_LOST)
         {
@@ -969,7 +971,7 @@ public class CharacterStateExporterPlugin extends Plugin
         identityDirty |= varp == VarPlayerID.QP || bit == VarbitID.IRONMAN;
         for (OptionalDataset dataset : OptionalDataset.ALL)
         {
-            if (activeExtras.contains(dataset) && dataset.changed(bit, varp))
+            if (activeExtras.contains(dataset) && dataset.changed(bit, varp, farming))
             {
                 dirtyExtras.add(dataset);
             }
@@ -1418,10 +1420,18 @@ public class CharacterStateExporterPlugin extends Plugin
         {
             if (!dataset.enabled(config))
             {
-                activeExtras.remove(dataset);
+                if (activeExtras.remove(dataset) && dataset == OptionalDataset.FARMING)
+                {
+                    farming = new Farming();
+                }
                 dirtyExtras.remove(dataset);
                 pendingExports.remove(dataset.file);
                 continue;
+            }
+            if (dataset == OptionalDataset.FARMING && !"manual_panel".equals(reason)
+                && SlayerTaskSnapshot.standardWorld(worldTypes()) && farming.advance(client))
+            {
+                dirtyExtras.add(dataset);
             }
             boolean first = activeExtras.add(dataset);
             if (!dirtyExtras.remove(dataset) && !first && !force)
@@ -1432,7 +1442,7 @@ public class CharacterStateExporterPlugin extends Plugin
             {
                 continue;
             }
-            Map<String, Object> data = dataset.capture(client);
+            Map<String, Object> data = dataset.capture(client, farming);
             if (data != null)
             {
                 Map<String, Object> payload = basePayload(reason);
@@ -3027,6 +3037,7 @@ public class CharacterStateExporterPlugin extends Plugin
         overview = new AccountOverview();
         lastExportAt.clear();
         progressDirty = false;
+        farming = new Farming();
         activeExtras.clear();
         dirtyExtras.clear();
         identityDirty = false;

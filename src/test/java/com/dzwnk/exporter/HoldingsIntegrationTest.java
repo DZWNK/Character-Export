@@ -81,6 +81,9 @@ public class HoldingsIntegrationTest
     private int xp;
     private boolean unlocksEnabled;
     private boolean storageSignalsEnabled;
+    private boolean farmingEnabled;
+    private int region = 12854;
+    private boolean instance;
     private boolean profileEnabled;
     private final Map<Integer, Integer> bits = new HashMap<>();
     private final Map<Integer, Integer> varps = new HashMap<>();
@@ -114,7 +117,13 @@ public class HoldingsIntegrationTest
     @Before
     public void setup() throws Exception
     {
-        Player player = stub(Player.class, (method, args) -> method.equals("getCombatLevel") ? 76 : playerName);
+        Player player = stub(Player.class, (method, args) -> {
+            if (method.equals("getWorldLocation"))
+            {
+                return new net.runelite.api.coords.WorldPoint((region >> 8) * 64, (region & 255) * 64, 0);
+            }
+            return method.equals("getCombatLevel") ? 76 : playerName;
+        });
         Widget bank = stub(Widget.class, (method, args) -> !bankOpen);
         Widget used = stub(Widget.class, (method, args) -> method.equals("getText") ? occupied : !bankOpen);
         Widget maximum = stub(Widget.class, (method, args) -> method.equals("getText") ? capacity : !bankOpen);
@@ -125,6 +134,7 @@ public class HoldingsIntegrationTest
             {
                 case "getGameState": return clientState;
                 case "getLocalPlayer": return player;
+                case "getTopLevelWorldView": return stub(net.runelite.api.WorldView.class, (name, params) -> instance);
                 case "getItemContainer": return sources.get(args[0]);
                 case "getStructComposition": return null;
                 case "runScript": return null;
@@ -154,6 +164,7 @@ public class HoldingsIntegrationTest
         {
             @Override public boolean exportUnlocks() { return unlocksEnabled; }
             @Override public boolean exportStorageSignals() { return storageSignalsEnabled; }
+            @Override public boolean exportFarming() { return farmingEnabled; }
             @Override public boolean exportSlayerProfile() { return profileEnabled; }
             @Override public boolean exportOverview() { return showOverview; }
             @Override public boolean exportHoldings() { return optedIn; }
@@ -737,5 +748,86 @@ public class HoldingsIntegrationTest
         end(GameState.LOGIN_SCREEN);
         assertEquals(32, saved("storage_signals.json").getAsJsonObject("charges")
             .get("tome_of_fire_quantity").getAsInt());
+    }
+
+    private JsonObject farmTick(int area) throws Exception
+    {
+        region = area;
+        now += 10000L;
+        tick();
+        return saved("farming.json");
+    }
+
+    @Test
+    public void farmAreasRequireSettledRegionAndResetOnHop() throws Exception
+    {
+        farmingEnabled = true;
+        bits.put(VarbitID.FARMING_TRANSMIT_A, 11);
+        assertEquals(0, farmTick(12854).getAsJsonObject("areas").size());
+        JsonObject areas = farmTick(12854).getAsJsonObject("areas");
+        assertEquals(11, areas.getAsJsonObject("varrock_12854").getAsJsonObject("patches").get("tree").getAsInt());
+        assertEquals(1, farmTick(15008).getAsJsonObject("areas").size());
+        bits.put(VarbitID.FARMING_TRANSMIT_A, 7);
+        areas = farmTick(15008).getAsJsonObject("areas");
+        assertEquals(7, areas.getAsJsonObject("seaweed_15008").getAsJsonObject("patches").get("seaweed_1").getAsInt());
+        assertEquals(11, areas.getAsJsonObject("varrock_12854").getAsJsonObject("patches").get("tree").getAsInt());
+        instance = true;
+        farmTick(4922);
+        assertEquals(2, farmTick(4922).getAsJsonObject("areas").size());
+        end(GameState.HOPPING);
+        clientState = GameState.LOGGED_IN;
+        assertEquals(0, farmTick(4922).getAsJsonObject("areas").size());
+    }
+
+    @Test
+    public void seededHouseEstimateIsStableAndClearsOnEmpty() throws Exception
+    {
+        farmingEnabled = true;
+        varps.put(VarPlayerID.BIRDHOUSE_TRANSMIT_A, 27);
+        varps.put(VarPlayerID.BIRDHOUSE_TRANSMIT_D, 28);
+        farmTick(14650);
+        JsonObject houses = farmTick(14650).getAsJsonObject("birdhouses");
+        JsonObject north = houses.getAsJsonObject("meadow_north");
+        assertEquals("unknown", houses.getAsJsonObject("valley_southwest").get("state").getAsString());
+        assertEquals(java.time.Instant.parse(north.get("first_seen_at").getAsString()).plusSeconds(3000),
+            java.time.Instant.parse(north.get("estimated_ready_at").getAsString()));
+        bits.put(VarbitID.FARMGUILD_CONTRACT_COUNT, 9);
+        changed(VarbitID.FARMGUILD_CONTRACT_COUNT, -1);
+        JsonObject next = farmTick(14650);
+        assertEquals(9, next.getAsJsonObject("contract").get("count").getAsInt());
+        assertEquals(houses, next.getAsJsonObject("birdhouses"));
+        varps.put(VarPlayerID.BIRDHOUSE_TRANSMIT_A, 0);
+        changed(-1, VarPlayerID.BIRDHOUSE_TRANSMIT_A);
+        assertFalse(farmTick(14650).getAsJsonObject("birdhouses").getAsJsonObject("meadow_north")
+            .has("estimated_ready_at"));
+        farmingEnabled = false;
+        tick();
+        farmingEnabled = true;
+        assertEquals(0, farmTick(14650).getAsJsonObject("birdhouses").size());
+    }
+
+    @Test
+    public void contractAndSeaweedPreserveUnknownAndSeparateEstimates() throws Exception
+    {
+        farmingEnabled = true;
+        bits.put(VarbitID.FARMGUILD_CONTRACT_TYPE, 24);
+        bits.put(VarbitID.FARMING_TRANSMIT_A, 4);
+        bits.put(VarbitID.FARMING_TRANSMIT_B, 12);
+        farmTick(15008);
+        JsonObject farm = farmTick(15008);
+        assertEquals("ranarr", farm.get("contract_crop_signal").getAsString());
+        JsonObject plots = farm.getAsJsonObject("seaweed");
+        JsonObject north = plots.getAsJsonObject("north");
+        assertEquals(java.time.Instant.parse(north.get("first_seen_at").getAsString()).plusSeconds(2400),
+            java.time.Instant.parse(north.get("estimated_ready_at").getAsString()));
+        assertEquals("diseased", plots.getAsJsonObject("south").get("state").getAsString());
+        bits.put(VarbitID.FARMGUILD_CONTRACT_COMPLETE, 1);
+        bits.put(VarbitID.FARMING_TRANSMIT_A, 8);
+        changed(VarbitID.FARMING_TRANSMIT_A, -1);
+        farm = farmTick(15008);
+        assertFalse(farm.has("contract_crop_signal"));
+        north = farm.getAsJsonObject("seaweed").getAsJsonObject("north");
+        assertEquals("harvestable", north.get("state").getAsString());
+        assertFalse(north.has("estimated_ready_at"));
     }
 }

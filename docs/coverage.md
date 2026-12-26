@@ -26,6 +26,7 @@ No interface comparison is implied by a successful compile.
 | slayer_profile points, streaks and raw flags | Direct variables | Opt in, login, change or sync | See [Slayer profile](slayer-profile.md) for slot limits | characterAndSlayerHaveSeparateReliableSources |
 | unlocks prayers, travel, rewards, auto_weed | Direct flags and derived Auto-weed state | Opt in, login, change or sync | [Selected unlocks](unlocks.md) only | distinguishesPurchasedFromEnabledAndUnknown |
 | storage_signals leprechaun and charges | Direct allowlist in StorageSignals.java | Opt in, login, change or sync | Raw FARMING_TOOLS fields include extensions. CHARGES quantity readings may be stale or lack an item instance. Never sum or treat zero as proof of absence | rawStorageSignalsAreSeparateFromOwnedTotals |
+| farming contract, areas, birdhouses and seaweed | Observed region variables and derived estimates | Opt in, two ticks within supported areas, contract changes | [Farming](farming.md) covers 37 primary regions. This login only | farmAreasRequireSettledRegionAndResetOnHop |
 | holdings datasets, owned_quantity | Derived from three enabled containers | Opt in, completed tick after source changes | [Pair with manifest](holdings.md). Bank can be cached | HoldingsApiTest |
 | account_overview datasets, login_id, login_ended | Publication records | Opt in, status changes and session end | [Read status before data](account-overview.md). Partial rows can also be historical | test_overview.py |
 

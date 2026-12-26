@@ -128,7 +128,7 @@ final class AccountOverview
         Object at = payload.get("exported_at");
         Map<String, Object> row = new LinkedHashMap<>();
         boolean partial = key.equals("collection_log") || key.equals("diaries")
-            || key.equals("storage_signals") || key.equals("unlocks")
+            || key.equals("farming") || key.equals("storage_signals") || key.equals("unlocks")
             || (key.equals("combat_achievements")
                 && !Boolean.TRUE.equals(((Map<?, ?>) payload.getOrDefault("catalogue", Map.of())).get("consistent")));
         row.put("status", partial ? "partial" : "observed");
@@ -185,7 +185,7 @@ final class AccountOverview
             row.put("file", key + ".json");
             row.put("location", key.equals("slayer_task") ? "plugin_data" : "account");
             row.putIfAbsent("provenance", key.equals("holdings") ? "derived" :
-                key.equals("collection_log") || key.equals("diaries") ? "observed" : "direct");
+                key.equals("collection_log") || key.equals("diaries") || key.equals("farming") ? "observed" : "direct");
             row.put("refresh_hint", active ? hint : "Enable this export in Character Export settings.");
             rows.put(key, row);
         });

@@ -231,4 +231,14 @@ public interface CharacterStateExporterConfig extends Config
     {
         return false;
     }
+
+    @ConfigItem(
+        keyName = "exportFarming",
+        name = "Export farming observations",
+        description = "Record visited patch areas, contract signals and estimated birdhouse times this login."
+    )
+    default boolean exportFarming()
+    {
+        return false;
+    }
 }

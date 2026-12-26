@@ -14,7 +14,7 @@
       "required": ["character", "quests", "diaries", "combat_achievements", "collection_log",
         "bank", "inventory", "equipment", "group_storage", "seed_vault", "looting_bag",
         "rune_pouch", "potion_storage", "slayer_task", "holdings"],
-      "properties": {"slayer_profile": {"$ref": "#/$defs/entry"}, "unlocks": {"$ref": "#/$defs/entry"}, "storage_signals": {"$ref": "#/$defs/entry"}},
+      "properties": {"slayer_profile": {"$ref": "#/$defs/entry"}, "unlocks": {"$ref": "#/$defs/entry"}, "storage_signals": {"$ref": "#/$defs/entry"}, "farming": {"$ref": "#/$defs/entry"}},
       "additionalProperties": {"$ref": "#/$defs/entry"}
     }
   },
