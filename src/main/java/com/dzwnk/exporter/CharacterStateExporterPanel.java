@@ -28,8 +28,9 @@ package com.dzwnk.exporter;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Desktop;
 import java.awt.Dimension;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,6 +50,7 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import lombok.extern.slf4j.Slf4j;
@@ -61,6 +63,9 @@ class CharacterStateExporterPanel extends PluginPanel
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("h:mm:ss a");
     private static final DateTimeFormatter DATE_TIME_FMT = DateTimeFormatter.ofPattern("MMM d, h:mm:ss a");
     private static final int BUTTON_WIDTH = 170;
+    private static final int COPY_FEEDBACK_MS = 1500;
+    private static final String COPY_FOLDER_TEXT = "Copy Folder Path";
+    private static final String COPY_FILE_TEXT = "Copy File Path";
     private static final String[] DATASET_FILES = {
         "bank.json", "potion_storage.json", "character.json", "diaries.json", "quests.json",
         "inventory.json", "equipment.json", "seed_vault.json", "combat_achievements.json", "collection_log.json", "group_storage.json", "looting_bag.json", "rune_pouch.json"
@@ -116,7 +121,9 @@ class CharacterStateExporterPanel extends PluginPanel
     private final Map<String, String> datasetFiles = new LinkedHashMap<>();
     private final JLabel directoryLabel;
     private final JLabel accountLabel;
-    private final JComboBox<String> openFileDropdown;
+    private final JButton copyFolderButton;
+    private final JLabel copyFileLabel;
+    private final JComboBox<String> copyFileDropdown;
     private volatile Path currentOutputDir;
     private final Object manualSyncLock = new Object();
     private boolean manualSyncInProgress;
@@ -204,24 +211,24 @@ class CharacterStateExporterPanel extends PluginPanel
 
         add(Box.createRigidArea(new Dimension(0, 6)));
 
-        JButton openFolderButton = createCenteredButton("Open Folder");
-        openFolderButton.addActionListener(e -> openOutputFolder());
-        add(openFolderButton);
+        copyFolderButton = createCenteredButton(COPY_FOLDER_TEXT);
+        copyFolderButton.addActionListener(e -> copyOutputFolderPath());
+        add(copyFolderButton);
 
         add(Box.createRigidArea(new Dimension(0, 6)));
 
-        JLabel openFileLabel = new JLabel("Open File");
-        openFileLabel.setHorizontalAlignment(JLabel.CENTER);
-        openFileLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-        openFileLabel.setAlignmentX(CENTER_ALIGNMENT);
-        openFileLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, openFileLabel.getPreferredSize().height + 2));
-        add(openFileLabel);
+        copyFileLabel = new JLabel(COPY_FILE_TEXT);
+        copyFileLabel.setHorizontalAlignment(JLabel.CENTER);
+        copyFileLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+        copyFileLabel.setAlignmentX(CENTER_ALIGNMENT);
+        copyFileLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, copyFileLabel.getPreferredSize().height + 2));
+        add(copyFileLabel);
         add(Box.createRigidArea(new Dimension(0, 4)));
 
-        openFileDropdown = new JComboBox<>();
-        openFileDropdown.setAlignmentX(CENTER_ALIGNMENT);
-        openFileDropdown.setFont(UIManager.getFont("Button.font"));
-        openFileDropdown.setRenderer(new DefaultListCellRenderer()
+        copyFileDropdown = new JComboBox<>();
+        copyFileDropdown.setAlignmentX(CENTER_ALIGNMENT);
+        copyFileDropdown.setFont(UIManager.getFont("Button.font"));
+        copyFileDropdown.setRenderer(new DefaultListCellRenderer()
         {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus)
@@ -232,12 +239,12 @@ class CharacterStateExporterPanel extends PluginPanel
             }
         });
         Dimension dropdownSize = new Dimension(BUTTON_WIDTH, 30);
-        openFileDropdown.setPreferredSize(dropdownSize);
-        openFileDropdown.setMinimumSize(dropdownSize);
-        openFileDropdown.setMaximumSize(dropdownSize);
-        openFileDropdown.addActionListener(e -> handleOpenFileSelection());
-        add(openFileDropdown);
-        rebuildOpenFileDropdown();
+        copyFileDropdown.setPreferredSize(dropdownSize);
+        copyFileDropdown.setMinimumSize(dropdownSize);
+        copyFileDropdown.setMaximumSize(dropdownSize);
+        copyFileDropdown.addActionListener(e -> handleCopyFileSelection());
+        add(copyFileDropdown);
+        rebuildCopyFileDropdown();
 
         add(Box.createRigidArea(new Dimension(0, 12)));
 
@@ -318,7 +325,7 @@ class CharacterStateExporterPanel extends PluginPanel
                     row.detailLabel.setToolTipText(null);
                 }
             }
-            rebuildOpenFileDropdown();
+            rebuildCopyFileDropdown();
         });
     }
 
@@ -347,7 +354,7 @@ class CharacterStateExporterPanel extends PluginPanel
                     row.detailLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
                 }
             }
-            rebuildOpenFileDropdown();
+            rebuildCopyFileDropdown();
         });
     }
 
@@ -368,7 +375,7 @@ class CharacterStateExporterPanel extends PluginPanel
         SwingUtilities.invokeLater(() ->
         {
             setRowState(datasetKey, time, "Updated", Color.GREEN, tooltip);
-            rebuildOpenFileDropdown();
+            rebuildCopyFileDropdown();
         });
         recordManualOutcome(datasetKey, SyncOutcome.UPDATED);
     }
@@ -462,7 +469,7 @@ class CharacterStateExporterPanel extends PluginPanel
                 {
                 }
             }
-            rebuildOpenFileDropdown();
+            rebuildCopyFileDropdown();
         });
     }
 
@@ -529,15 +536,15 @@ class CharacterStateExporterPanel extends PluginPanel
         return prefix + " " + localTime.format(DATE_TIME_FMT);
     }
 
-    private void rebuildOpenFileDropdown()
+    private void rebuildCopyFileDropdown()
     {
-        if (openFileDropdown == null)
+        if (copyFileDropdown == null)
         {
             return;
         }
 
         dropdownRebuilding = true;
-        openFileDropdown.removeAllItems();
+        copyFileDropdown.removeAllItems();
 
         Path dir = currentOutputDir;
         for (int i = 0; i < DATASET_KEYS.length; i++)
@@ -546,15 +553,15 @@ class CharacterStateExporterPanel extends PluginPanel
             String fileName = datasetFiles.get(datasetKey);
             if (dir != null && fileName != null && Files.exists(dir.resolve(fileName)))
             {
-                openFileDropdown.addItem(DATASET_LABELS[i]);
+                copyFileDropdown.addItem(DATASET_LABELS[i]);
             }
         }
 
-        openFileDropdown.setEnabled(openFileDropdown.getItemCount() > 0);
+        copyFileDropdown.setEnabled(copyFileDropdown.getItemCount() > 0);
         dropdownRebuilding = false;
     }
 
-    private void openOutputFolder()
+    private void copyOutputFolderPath()
     {
         Path dir = currentOutputDir;
         if (dir == null || !Files.isDirectory(dir))
@@ -562,17 +569,12 @@ class CharacterStateExporterPanel extends PluginPanel
             return;
         }
 
-        try
-        {
-            Desktop.getDesktop().open(dir.toFile());
-        }
-        catch (IOException | UnsupportedOperationException ex)
-        {
-            log.debug("Could not open output folder: {}", ex.toString());
-        }
+        boolean copied = copyPathToClipboard(dir);
+        copyFolderButton.setText(copied ? "Copied!" : "Copy failed");
+        resetAfterDelay(() -> copyFolderButton.setText(COPY_FOLDER_TEXT));
     }
 
-    private void openDatasetFile(String datasetKey)
+    private void copyDatasetFilePath(String datasetKey)
     {
         Path dir = currentOutputDir;
         String fileName = datasetFiles.get(datasetKey);
@@ -587,24 +589,42 @@ class CharacterStateExporterPanel extends PluginPanel
             return;
         }
 
+        boolean copied = copyPathToClipboard(file);
+        copyFileLabel.setText(copied ? "Copied!" : "Copy failed");
+        resetAfterDelay(() -> copyFileLabel.setText(COPY_FILE_TEXT));
+    }
+
+    private static boolean copyPathToClipboard(Path path)
+    {
         try
         {
-            Desktop.getDesktop().open(file.toFile());
+            StringSelection selection = new StringSelection(path.toAbsolutePath().toString());
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, null);
+            return true;
         }
-        catch (IOException | UnsupportedOperationException ex)
+        catch (IllegalStateException ex)
         {
-            log.debug("Could not open dataset file {}: {}", file, ex.toString());
+            // Another application can temporarily hold the clipboard.
+            log.debug("Could not copy path to clipboard: {}", ex.toString());
+            return false;
         }
     }
 
-    private void handleOpenFileSelection()
+    private static void resetAfterDelay(Runnable reset)
+    {
+        Timer timer = new Timer(COPY_FEEDBACK_MS, e -> reset.run());
+        timer.setRepeats(false);
+        timer.start();
+    }
+
+    private void handleCopyFileSelection()
     {
         if (dropdownRebuilding)
         {
             return;
         }
 
-        Object selected = openFileDropdown.getSelectedItem();
+        Object selected = copyFileDropdown.getSelectedItem();
         if (!(selected instanceof String))
         {
             return;
@@ -615,7 +635,7 @@ class CharacterStateExporterPanel extends PluginPanel
         {
             if (DATASET_LABELS[i].equals(label))
             {
-                openDatasetFile(DATASET_KEYS[i]);
+                copyDatasetFilePath(DATASET_KEYS[i]);
                 break;
             }
         }
