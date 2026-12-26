@@ -241,4 +241,54 @@ public interface CharacterStateExporterConfig extends Config
     {
         return false;
     }
+
+    @ConfigItem(
+        keyName = "exportBosses",
+        name = "Export boss counters",
+        description = "Save client boss counters and available best-time signals. No chat history."
+    )
+    default boolean exportBosses()
+    {
+        return false;
+    }
+
+    @ConfigItem(
+        keyName = "exportHouse",
+        name = "Export house signals",
+        description = "Save raw jewellery box and portal nexus configuration signals."
+    )
+    default boolean exportHouse()
+    {
+        return false;
+    }
+
+    @ConfigItem(
+        keyName = "exportRewards",
+        name = "Export minigame rewards",
+        description = "Save selected point balances and permanent reward signals."
+    )
+    default boolean exportRewards()
+    {
+        return false;
+    }
+
+    @ConfigItem(
+        keyName = "exportKingdom",
+        name = "Export kingdom observations",
+        description = "Save Miscellania coffer and approval signals when available."
+    )
+    default boolean exportKingdom()
+    {
+        return false;
+    }
+
+    @ConfigItem(
+        keyName = "exportExchange",
+        name = "Export exchange observations",
+        description = "Save only Grand Exchange slots observed after enabling, including item IDs, quantities and prices."
+    )
+    default boolean exportExchange()
+    {
+        return false;
+    }
 }

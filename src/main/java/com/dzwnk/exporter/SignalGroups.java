@@ -9,6 +9,7 @@ import net.runelite.api.Client;
 /** Explicit allowlist. Keep client encodings separate from interpreted values. */
 final class SignalGroups
 {
+    private final Set<Integer> varps = new HashSet<>();
     private final Set<Integer> ids = new HashSet<>();
     private final Map<String, Map<String, Integer>> groups = new LinkedHashMap<>();
     private Map<String, Integer> current;
@@ -27,6 +28,19 @@ final class SignalGroups
         return this;
     }
 
+    SignalGroups varp(String name, int id)
+    {
+        varps.add(id);
+        // The complement of a nonnegative ID keeps the two namespaces disjoint.
+        current.put(name, ~id);
+        return this;
+    }
+
+    boolean changed(int bit, int varp)
+    {
+        return ids.contains(bit) || varps.contains(varp);
+    }
+
     boolean contains(int bit)
     {
         return ids.contains(bit);
@@ -37,7 +51,7 @@ final class SignalGroups
         Map<String, Object> data = new LinkedHashMap<>();
         groups.forEach((name, fields) -> {
             Map<String, Integer> values = new LinkedHashMap<>();
-            fields.forEach((key, id) -> values.put(key, client.getVarbitValue(id)));
+            fields.forEach((key, id) -> values.put(key, id < 0 ? client.getVarpValue(~id) : client.getVarbitValue(id)));
             data.put(name, values);
         });
         return data;

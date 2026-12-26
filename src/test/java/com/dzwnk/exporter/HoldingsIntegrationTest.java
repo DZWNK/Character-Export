@@ -81,9 +81,14 @@ public class HoldingsIntegrationTest
     private int xp;
     private boolean unlocksEnabled;
     private boolean storageSignalsEnabled;
+    private boolean exchangeEnabled;
     private boolean farmingEnabled;
     private int region = 12854;
     private boolean instance;
+    private boolean bossesEnabled;
+    private boolean houseEnabled;
+    private boolean rewardsEnabled;
+    private boolean kingdomEnabled;
     private boolean profileEnabled;
     private final Map<Integer, Integer> bits = new HashMap<>();
     private final Map<Integer, Integer> varps = new HashMap<>();
@@ -164,7 +169,12 @@ public class HoldingsIntegrationTest
         {
             @Override public boolean exportUnlocks() { return unlocksEnabled; }
             @Override public boolean exportStorageSignals() { return storageSignalsEnabled; }
+            @Override public boolean exportExchange() { return exchangeEnabled; }
             @Override public boolean exportFarming() { return farmingEnabled; }
+            @Override public boolean exportBosses() { return bossesEnabled; }
+            @Override public boolean exportHouse() { return houseEnabled; }
+            @Override public boolean exportRewards() { return rewardsEnabled; }
+            @Override public boolean exportKingdom() { return kingdomEnabled; }
             @Override public boolean exportSlayerProfile() { return profileEnabled; }
             @Override public boolean exportOverview() { return showOverview; }
             @Override public boolean exportHoldings() { return optedIn; }
@@ -829,5 +839,68 @@ public class HoldingsIntegrationTest
         north = farm.getAsJsonObject("seaweed").getAsJsonObject("north");
         assertEquals("harvestable", north.get("state").getAsString());
         assertFalse(north.has("estimated_ready_at"));
+    }
+
+    @Test
+    public void rewardHouseBossAndKingdomUseIndependentSources() throws Exception
+    {
+        showOverview = bossesEnabled = houseEnabled = rewardsEnabled = kingdomEnabled = true;
+        varps.put(VarPlayerID.POH_NEXUS_TELEPORT1, 123);
+        varps.put(VarPlayerID.TOTAL_VORKATH_KILLS, 22);
+        bits.put(VarbitID.MOTHERLODE_BIGGERSACK, 1);
+        tick();
+        assertEquals(22, saved("bosses.json").getAsJsonObject("counters").get("vorkath_kills").getAsInt());
+        assertEquals(123, saved("house.json").getAsJsonObject("nexus").get("teleport1").getAsInt());
+        assertEquals(1, saved("rewards.json").getAsJsonObject("purchases").get("bigger_sack").getAsInt());
+        assertEquals("unknown", row("kingdom").get("status").getAsString());
+        assertFalse(saved("kingdom.json").has("signals"));
+        varps.put(VarPlayerID.MISC_QUEST, 1);
+        bits.put(VarbitID.MISC_APPROVAL, 127);
+        bits.put(VarbitID.MISC_COFFERS, 12345);
+        changed(VarbitID.MISC_APPROVAL, -1);
+        varps.put(VarPlayerID.TOTAL_VORKATH_KILLS, 23);
+        changed(-1, VarPlayerID.TOTAL_VORKATH_KILLS);
+        now += 10000;
+        tick();
+        assertEquals(100, saved("kingdom.json").get("approval_percent").getAsInt());
+        assertEquals(23, saved("bosses.json").getAsJsonObject("counters").get("vorkath_kills").getAsInt());
+        assertEquals("partial", row("kingdom").get("status").getAsString());
+    }
+
+    private void offer(int slot, net.runelite.api.GrandExchangeOfferState state)
+    {
+        net.runelite.api.events.GrandExchangeOfferChanged event = new net.runelite.api.events.GrandExchangeOfferChanged();
+        event.setSlot(slot);
+        event.setOffer(stub(net.runelite.api.GrandExchangeOffer.class, (name, args) -> {
+            switch (name)
+            {
+                case "getState": return state;
+                case "getPrice": return 3000000000L;
+                case "getSpent": return 0L;
+                default: return 1;
+            }
+        }));
+        plugin.onGrandExchangeOfferChanged(event);
+    }
+
+    @Test
+    public void exchangeUsesOnlyObservedSlotsAndFlushesOnLogout() throws Exception
+    {
+        showOverview = true;
+        tick();
+        offer(5, net.runelite.api.GrandExchangeOfferState.BUYING);
+        exchangeEnabled = true;
+        tick();
+        assertEquals("unknown", row("exchange").get("status").getAsString());
+        offer(1, net.runelite.api.GrandExchangeOfferState.BUYING);
+        offer(2, net.runelite.api.GrandExchangeOfferState.EMPTY);
+        end(GameState.HOPPING);
+        JsonObject slots = saved("exchange.json").getAsJsonObject("slots");
+        assertEquals(2, slots.size());
+        assertEquals(3000000000L, slots.getAsJsonObject("1").get("price").getAsLong());
+        assertFalse(slots.getAsJsonObject("2").has("item_id"));
+        clientState = GameState.LOGGED_IN;
+        tick();
+        assertEquals(0, saved("exchange.json").getAsJsonObject("slots").size());
     }
 }

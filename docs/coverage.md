@@ -27,6 +27,11 @@ No interface comparison is implied by a successful compile.
 | unlocks prayers, travel, rewards, auto_weed | Direct flags and derived Auto-weed state | Opt in, login, change or sync | [Selected unlocks](unlocks.md) only | distinguishesPurchasedFromEnabledAndUnknown |
 | storage_signals leprechaun and charges | Direct allowlist in StorageSignals.java | Opt in, login, change or sync | Raw FARMING_TOOLS fields include extensions. CHARGES quantity readings may be stale or lack an item instance. Never sum or treat zero as proof of absence | rawStorageSignalsAreSeparateFromOwnedTotals |
 | farming contract, areas, birdhouses and seaweed | Observed region variables and derived estimates | Opt in, two ticks within supported areas, contract changes | [Farming](farming.md) covers 37 primary regions. This login only | farmAreasRequireSettledRegionAndResetOnHop |
+| house fixtures, nexus | Direct variables | Opt in, login, change or sync | [Packed configuration only](observations.md) | rewardHouseBossAndKingdomUseIndependentSources |
+| rewards balances, purchases | Direct variables | Opt in, login, change or sync | [Selected shops only](observations.md) | rewardHouseBossAndKingdomUseIndependentSources |
+| bosses counters, bests | Direct variables | Opt in, login, change or sync | [Raw signals only](observations.md) | rewardHouseBossAndKingdomUseIndependentSources |
+| kingdom signals, approval_percent | Direct variables | Opt in, login, change or sync | [Visit kingdom and sync to confirm zeros](observations.md) | rewardHouseBossAndKingdomUseIndependentSources |
+| exchange slots | Observed offer events | Opt in, slot updates | [Observed slots only](observations.md) | exchangeUsesOnlyObservedSlotsAndFlushesOnLogout |
 | holdings datasets, owned_quantity | Derived from three enabled containers | Opt in, completed tick after source changes | [Pair with manifest](holdings.md). Bank can be cached | HoldingsApiTest |
 | account_overview datasets, login_id, login_ended | Publication records | Opt in, status changes and session end | [Read status before data](account-overview.md). Partial rows can also be historical | test_overview.py |
 

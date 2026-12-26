@@ -84,6 +84,7 @@ import net.runelite.api.events.ClientTick;
 import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.GrandExchangeOfferChanged;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.StatChanged;
@@ -610,7 +611,7 @@ public class CharacterStateExporterPlugin extends Plugin
     private final Map<String, Map<String, Object>> collectionLogCache = new ConcurrentHashMap<>();
 
     private final Map<String, PendingExport> pendingExports = new LinkedHashMap<>();
-    private Farming farming = new Farming();
+    private ExtraObservations observations = new ExtraObservations();
     private final EnumSet<OptionalDataset> dirtyExtras = EnumSet.noneOf(OptionalDataset.class);
     private final EnumSet<OptionalDataset> activeExtras = EnumSet.noneOf(OptionalDataset.class);
     private boolean identityDirty;
@@ -736,7 +737,7 @@ public class CharacterStateExporterPlugin extends Plugin
     public void onGameStateChanged(GameStateChanged event)
     {
         GameState gameState = event.getGameState();
-        farming.leavingRegion();
+        observations.farming.leavingRegion();
         if (gameState == GameState.LOGIN_SCREEN || gameState == GameState.HOPPING
             || gameState == GameState.CONNECTION_LOST)
         {
@@ -953,6 +954,28 @@ public class CharacterStateExporterPlugin extends Plugin
     }
 
     @Subscribe
+    public void onGrandExchangeOfferChanged(GrandExchangeOfferChanged event)
+    {
+        if (!config.exportExchange() || !activeExtras.contains(OptionalDataset.EXCHANGE)
+            || client.getGameState() != GameState.LOGGED_IN || accountOutputDir == null
+            || !SlayerTaskSnapshot.standardWorld(worldTypes()))
+        {
+            return;
+        }
+        Player player = client.getLocalPlayer();
+        if (player == null || player.getName() == null
+            || !sanitizeFileName(player.getName().trim()).equals(currentAccountName))
+        {
+            return;
+        }
+        if (observations.observe(event))
+        {
+            // Preserve the last slot update even when logout precedes the next tick.
+            scheduleExtra(OptionalDataset.EXCHANGE, "offer_changed", false);
+        }
+    }
+
+    @Subscribe
     public void onVarbitChanged(VarbitChanged event)
     {
         int bit = event.getVarbitId();
@@ -971,7 +994,7 @@ public class CharacterStateExporterPlugin extends Plugin
         identityDirty |= varp == VarPlayerID.QP || bit == VarbitID.IRONMAN;
         for (OptionalDataset dataset : OptionalDataset.ALL)
         {
-            if (activeExtras.contains(dataset) && dataset.changed(bit, varp, farming))
+            if (activeExtras.contains(dataset) && dataset.changed(bit, varp, observations))
             {
                 dirtyExtras.add(dataset);
             }
@@ -1420,16 +1443,16 @@ public class CharacterStateExporterPlugin extends Plugin
         {
             if (!dataset.enabled(config))
             {
-                if (activeExtras.remove(dataset) && dataset == OptionalDataset.FARMING)
+                if (activeExtras.remove(dataset))
                 {
-                    farming = new Farming();
+                    observations.disable(dataset);
                 }
                 dirtyExtras.remove(dataset);
                 pendingExports.remove(dataset.file);
                 continue;
             }
             if (dataset == OptionalDataset.FARMING && !"manual_panel".equals(reason)
-                && SlayerTaskSnapshot.standardWorld(worldTypes()) && farming.advance(client))
+                && SlayerTaskSnapshot.standardWorld(worldTypes()) && observations.farming.advance(client))
             {
                 dirtyExtras.add(dataset);
             }
@@ -1442,16 +1465,19 @@ public class CharacterStateExporterPlugin extends Plugin
             {
                 continue;
             }
-            Map<String, Object> data = dataset.capture(client, farming);
-            if (data != null)
-            {
-                Map<String, Object> payload = basePayload(reason);
-                payload.put("schema_version", 1);
-                payload.put("kind", dataset.key);
-                payload.putAll(data);
-                scheduleExport(dataset.key, dataset.file, payload, first || force ? 0L : CONTAINER_EXPORT_INTERVAL_MS);
-            }
+            scheduleExtra(dataset, reason, first || force);
         }
+    }
+
+    private void scheduleExtra(OptionalDataset dataset, String reason, boolean immediate)
+    {
+        Map<String, Object> data = dataset.capture(client, observations);
+        if (data == null) return;
+        Map<String, Object> payload = basePayload(reason);
+        payload.put("schema_version", 1);
+        payload.put("kind", dataset.key);
+        payload.putAll(data);
+        scheduleExport(dataset.key, dataset.file, payload, immediate ? 0L : CONTAINER_EXPORT_INTERVAL_MS);
     }
 
     private void exportSlayerTaskSnapshot(long minimumIntervalMs)
@@ -3037,7 +3063,7 @@ public class CharacterStateExporterPlugin extends Plugin
         overview = new AccountOverview();
         lastExportAt.clear();
         progressDirty = false;
-        farming = new Farming();
+        observations = new ExtraObservations();
         activeExtras.clear();
         dirtyExtras.clear();
         identityDirty = false;

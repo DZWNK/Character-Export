@@ -8,27 +8,66 @@ enum OptionalDataset
     SLAYER_PROFILE("slayer_profile", "Use Sync Available on a normal world.")
     {
         boolean enabled(CharacterStateExporterConfig c) { return c.exportSlayerProfile(); }
-        boolean changed(int bit, int varp, Farming farming) { return SlayerProfile.changed(bit, varp); }
-        Map<String, Object> capture(Client c, Farming farming) { return SlayerProfile.capture(c); }
+        boolean changed(int bit, int varp, ExtraObservations observations) { return SlayerProfile.changed(bit, varp); }
+        Map<String, Object> capture(Client c, ExtraObservations observations) { return SlayerProfile.capture(c); }
     },
     UNLOCKS("unlocks", "Use Sync Available on a normal world.")
     {
         boolean enabled(CharacterStateExporterConfig c) { return c.exportUnlocks(); }
-        boolean changed(int bit, int varp, Farming farming) { return Unlocks.changed(bit, varp); }
-        Map<String, Object> capture(Client c, Farming farming) { return Unlocks.capture(c); }
+        boolean changed(int bit, int varp, ExtraObservations observations) { return Unlocks.changed(bit, varp); }
+        Map<String, Object> capture(Client c, ExtraObservations observations) { return Unlocks.capture(c); }
     },
     STORAGE_SIGNALS("storage_signals", "Use Sync Available on a normal world.")
     {
         boolean enabled(CharacterStateExporterConfig c) { return c.exportStorageSignals(); }
-        boolean changed(int bit, int varp, Farming farming) { return StorageSignals.changed(bit, varp); }
-        Map<String, Object> capture(Client c, Farming farming) { return StorageSignals.capture(c); }
+        boolean changed(int bit, int varp, ExtraObservations observations) { return StorageSignals.changed(bit, varp); }
+        Map<String, Object> capture(Client c, ExtraObservations observations) { return StorageSignals.capture(c); }
     },
     FARMING("farming", "Visit a supported patch or birdhouse area and wait two ticks.")
     {
         boolean enabled(CharacterStateExporterConfig c) { return c.exportFarming(); }
-        boolean changed(int bit, int varp, Farming farming) { return farming.changed(bit, varp); }
-        Map<String, Object> capture(Client c, Farming farming) { return farming.capture(c, java.time.Instant.now()); }
+        boolean changed(int bit, int varp, ExtraObservations observations) { return observations.farming.changed(bit, varp); }
+        Map<String, Object> capture(Client c, ExtraObservations observations) { return observations.farming.capture(c, java.time.Instant.now()); }
+    },
+    BOSSES("bosses", "Use Sync Available on a normal world.")
+    {
+        boolean enabled(CharacterStateExporterConfig c) { return c.exportBosses(); }
+        boolean changed(int bit, int varp, ExtraObservations observations) { return Bosses.changed(bit, varp); }
+        Map<String, Object> capture(Client c, ExtraObservations observations) { return Bosses.capture(c); }
+    },
+    HOUSE("house", "Use Sync Available on a normal world.")
+    {
+        boolean enabled(CharacterStateExporterConfig c) { return c.exportHouse(); }
+        boolean changed(int bit, int varp, ExtraObservations observations) { return House.changed(bit, varp); }
+        Map<String, Object> capture(Client c, ExtraObservations observations) { return House.capture(c); }
+    },
+    REWARDS("rewards", "Use Sync Available on a normal world.")
+    {
+        boolean enabled(CharacterStateExporterConfig c) { return c.exportRewards(); }
+        boolean changed(int bit, int varp, ExtraObservations observations) { return Rewards.changed(bit, varp); }
+        Map<String, Object> capture(Client c, ExtraObservations observations) { return Rewards.capture(c); }
+    },
+    KINGDOM("kingdom", "Visit Miscellania and use Sync Available.")
+    {
+        boolean enabled(CharacterStateExporterConfig c) { return c.exportKingdom(); }
+        boolean changed(int bit, int varp, ExtraObservations observations) { return Kingdom.changed(bit, varp); }
+        Map<String, Object> capture(Client c, ExtraObservations observations) { return Kingdom.capture(c); }
+    },
+    EXCHANGE("exchange", "Wait for a Grand Exchange slot update.")
+    {
+        boolean enabled(CharacterStateExporterConfig c) { return c.exportExchange(); }
+        boolean changed(int bit, int varp, ExtraObservations observations) { return false; }
+        Map<String, Object> capture(Client c, ExtraObservations observations) { return observations.exchange(); }
     };
+
+    static boolean partial(String key)
+    {
+        for (OptionalDataset dataset : ALL)
+        {
+            if (dataset.key.equals(key)) return dataset != SLAYER_PROFILE;
+        }
+        return false;
+    }
 
     static final OptionalDataset[] ALL = values();
     final String key;
@@ -43,6 +82,6 @@ enum OptionalDataset
     }
 
     abstract boolean enabled(CharacterStateExporterConfig config);
-    abstract boolean changed(int bit, int varp, Farming farming);
-    abstract Map<String, Object> capture(Client client, Farming farming);
+    abstract boolean changed(int bit, int varp, ExtraObservations observations);
+    abstract Map<String, Object> capture(Client client, ExtraObservations observations);
 }
