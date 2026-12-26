@@ -5,6 +5,8 @@ only local read access. Never upload a character directory or logs for
 diagnosis. All examples use fictional data. The plugin does not launch
 these readers.
 
+Version 0.8.0 uses [manual or scheduled snapshots](export-schedule.md). Show the observation time even during an active login.
+
 ## Choosing the right file
 
 1. Start with [account overview](account-overview.md) when enabled. Require

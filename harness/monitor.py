@@ -11,13 +11,13 @@ from examples.holdings import CONTAINERS, read_capture, section_counts
 SCHEMA = Draft202012Validator(json.loads(Path("docs/holdings.schema.json").read_text()),
                               format_checker=Draft202012Validator.FORMAT_CHECKER)
 STEPS = {
-    "character": "Log in and wait for character.json",
-    "holdings": "Enable Local holdings API and all three containers",
-    "bank": "Open bank and wait for 3/3 observed",
-    "closed": "Close bank to check cached contents",
-    "swap": "Equip or remove one unstacked item with the bank closed",
-    "reopen": "Reopen bank for another full capture",
-    "hop": "Hop worlds and wait for a fresh login ID",
+    "character": "Log in and click Export All Data",
+    "holdings": "Enable Local holdings API and all three containers, then click Export All Data",
+    "bank": "Open bank, wait for loading, then click Export All Data",
+    "closed": "Close bank and click Export All Data",
+    "swap": "Equip or remove one unstacked item with the bank closed, then click Export All Data",
+    "reopen": "Reopen bank, wait for loading and click Export All Data",
+    "hop": "Hop worlds and click Export All Data after loading",
     "logout": "Log out after the last inventory and equipment exports",
 }
 

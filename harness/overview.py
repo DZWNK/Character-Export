@@ -76,7 +76,7 @@ def check_overview(root, info, phase=None):
     folder = current.parent
     character = read_json(current)
     if not (folder / "account_overview.json").exists():
-        print("[WAIT] Enable Account overview and use Sync Available.")
+        print("[WAIT] Enable Account overview and use Export All Data.")
         return 2
     index = read_overview(folder)
     schema = read_json(Path("docs/account-overview.schema.json"))

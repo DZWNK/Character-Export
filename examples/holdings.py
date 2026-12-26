@@ -27,7 +27,7 @@ def read_capture(directory, attempts=5):
                    for name in CONTAINERS):
                 raise ValueError("Inconsistent source status")
             return data
-    raise RuntimeError("No matching snapshot. Check the folder, enable Local holdings API and Sync Available.")
+    raise RuntimeError("No matching snapshot. Check the folder, enable Local holdings API and Export All Data.")
 
 
 def section_counts(name, section):
@@ -55,7 +55,7 @@ def totals(data):
     for name in CONTAINERS:
         section = data["datasets"][name]
         if section["status"] != "observed":
-            hint = section.get("refresh_hint", "Check export settings and Sync Available.")
+            hint = section.get("refresh_hint", "Check export settings and Export All Data.")
             raise ValueError(f"{name} is {section['status']}. {hint}")
         counts.update(section_counts(name, section))
     return counts

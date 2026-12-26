@@ -41,21 +41,21 @@ final class AccountOverview
 {
     static final String FILE = "account_overview.json";
     private static final Map<String, String> HINTS = new LinkedHashMap<>(Map.ofEntries(
-        Map.entry("character", "Log in and use Sync Available."),
-        Map.entry("quests", "Use Sync Available."),
+        Map.entry("character", "Log in and use Export All Data."),
+        Map.entry("quests", "Use Export All Data."),
         Map.entry("diaries", "Open each diary journal for named tasks."),
-        Map.entry("combat_achievements", "Use Sync Available for the current task catalogue."),
+        Map.entry("combat_achievements", "Use Export All Data for the current task catalogue."),
         Map.entry("collection_log", "Visit each collection log page."),
-        Map.entry("bank", "Open the bank and use Sync Available."),
-        Map.entry("inventory", "Use Sync Available."),
-        Map.entry("equipment", "Use Sync Available."),
+        Map.entry("bank", "Open the bank and use Export All Data."),
+        Map.entry("inventory", "Use Export All Data."),
+        Map.entry("equipment", "Use Export All Data."),
         Map.entry("seed_vault", "Open the seed vault."),
         Map.entry("potion_storage", "Open Potion Storage."),
         Map.entry("group_storage", "Open group storage on a group ironman."),
         Map.entry("looting_bag", "Open the looting bag."),
-        Map.entry("rune_pouch", "Use Sync Available."),
-        Map.entry("slayer_task", "Use Sync Available on a normal world."),
-        Map.entry("holdings", "Open the bank and wait for a game tick.")));
+        Map.entry("rune_pouch", "Use Export All Data."),
+        Map.entry("slayer_task", "Use Export All Data on a normal world."),
+        Map.entry("holdings", "Open the bank, wait for it to load and click Export All Data.")));
 
     static
     {
@@ -68,7 +68,6 @@ final class AccountOverview
     final String loginId = UUID.randomUUID().toString();
     private final Map<String, Map<String, Object>> observations = new LinkedHashMap<>();
     private Map<String, Object> lastPublished;
-    volatile long retryAt;
 
     static boolean enabled(String key, CharacterStateExporterConfig config)
     {
@@ -221,6 +220,5 @@ final class AccountOverview
             SnapshotFiles.replace(dir.resolve(FILE), gson.toJson(document));
             lastPublished = snapshot;
         }
-        retryAt = 0;
     }
 }

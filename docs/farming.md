@@ -25,7 +25,7 @@ movement history are saved.
   4 through 1 nominal ten-minute cycles left. Disease, skipped cycles and
   unknown phase affect the result. Seeded houses use first sighting plus
   50 minutes. Already seeded houses can be ready much earlier. Compare
-  timestamps externally. The plugin writes on changes, never on countdown.
+  timestamps externally. The plugin saves readings during manual or scheduled exports.
   Expiry never changes an observed state into a confirmed harvest.
 
 Reviewed 2026-12-26 against RuneLite 1.13.10. Sources include

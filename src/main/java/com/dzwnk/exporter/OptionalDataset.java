@@ -5,19 +5,19 @@ import net.runelite.api.Client;
 
 enum OptionalDataset
 {
-    SLAYER_PROFILE("slayer_profile", "Use Sync Available on a normal world.")
+    SLAYER_PROFILE("slayer_profile", "Use Export All Data on a normal world.")
     {
         boolean enabled(CharacterStateExporterConfig c) { return c.exportSlayerProfile(); }
         boolean changed(int bit, int varp, ExtraObservations observations) { return SlayerProfile.changed(bit, varp); }
         Map<String, Object> capture(Client c, ExtraObservations observations) { return SlayerProfile.capture(c); }
     },
-    UNLOCKS("unlocks", "Use Sync Available on a normal world.")
+    UNLOCKS("unlocks", "Use Export All Data on a normal world.")
     {
         boolean enabled(CharacterStateExporterConfig c) { return c.exportUnlocks(); }
         boolean changed(int bit, int varp, ExtraObservations observations) { return Unlocks.changed(bit, varp); }
         Map<String, Object> capture(Client c, ExtraObservations observations) { return Unlocks.capture(c); }
     },
-    STORAGE_SIGNALS("storage_signals", "Use Sync Available on a normal world.")
+    STORAGE_SIGNALS("storage_signals", "Use Export All Data on a normal world.")
     {
         boolean enabled(CharacterStateExporterConfig c) { return c.exportStorageSignals(); }
         boolean changed(int bit, int varp, ExtraObservations observations) { return StorageSignals.changed(bit, varp); }
@@ -29,25 +29,25 @@ enum OptionalDataset
         boolean changed(int bit, int varp, ExtraObservations observations) { return observations.farming.changed(bit, varp); }
         Map<String, Object> capture(Client c, ExtraObservations observations) { return observations.farming.capture(c, java.time.Instant.now()); }
     },
-    BOSSES("bosses", "Use Sync Available on a normal world.")
+    BOSSES("bosses", "Use Export All Data on a normal world.")
     {
         boolean enabled(CharacterStateExporterConfig c) { return c.exportBosses(); }
         boolean changed(int bit, int varp, ExtraObservations observations) { return Bosses.changed(bit, varp); }
         Map<String, Object> capture(Client c, ExtraObservations observations) { return Bosses.capture(c); }
     },
-    HOUSE("house", "Use Sync Available on a normal world.")
+    HOUSE("house", "Use Export All Data on a normal world.")
     {
         boolean enabled(CharacterStateExporterConfig c) { return c.exportHouse(); }
         boolean changed(int bit, int varp, ExtraObservations observations) { return House.changed(bit, varp); }
         Map<String, Object> capture(Client c, ExtraObservations observations) { return House.capture(c); }
     },
-    REWARDS("rewards", "Use Sync Available on a normal world.")
+    REWARDS("rewards", "Use Export All Data on a normal world.")
     {
         boolean enabled(CharacterStateExporterConfig c) { return c.exportRewards(); }
         boolean changed(int bit, int varp, ExtraObservations observations) { return Rewards.changed(bit, varp); }
         Map<String, Object> capture(Client c, ExtraObservations observations) { return Rewards.capture(c); }
     },
-    KINGDOM("kingdom", "Visit Miscellania and use Sync Available.")
+    KINGDOM("kingdom", "Visit Miscellania and use Export All Data.")
     {
         boolean enabled(CharacterStateExporterConfig c) { return c.exportKingdom(); }
         boolean changed(int bit, int varp, ExtraObservations observations) { return Kingdom.changed(bit, varp); }

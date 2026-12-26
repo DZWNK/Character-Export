@@ -84,24 +84,16 @@ class CharacterStateExporterPanel extends PluginPanel
     private static final String[] DATASET_READY_HINTS = {
         "Open bank",
         "Open potion storage",
-        "Sync or train",
-        "Sync or open diary",
-        "Sync or quest",
-        "Sync or move item",
-        "Sync or change gear",
+        "Export All Data",
+        "Export All Data",
+        "Export All Data",
+        "Export All Data",
+        "Export All Data",
         "Open vault",
-        "Sync or complete task",
+        "Export All Data",
         "Open log",
-        "Open storage", "Open bag", "Sync or change runes"
+        "Open storage", "Open bag", "Export All Data"
     };
-
-    enum SyncOutcome
-    {
-        UPDATED,
-        UP_TO_DATE,
-        UNAVAILABLE,
-        FAILED
-    }
 
     private static final class StatusRow
     {
@@ -121,12 +113,10 @@ class CharacterStateExporterPanel extends PluginPanel
     private final JLabel accountLabel;
     private final JLabel extrasLabel = new JLabel();
     private Map<String, String> displayedExtras = Map.of();
+    private final JLabel scheduleLabel = new JLabel("Manual only");
     private final JLabel holdingsLabel = new JLabel();
     private final JComboBox<String> fileDropdown;
     private volatile Path currentOutputDir;
-    private final Object manualSyncLock = new Object();
-    private boolean manualSyncInProgress;
-    private final Map<String, SyncOutcome> manualSyncOutcomes = new LinkedHashMap<>();
     private final Consumer<String> clipboard;
     private final JButton copyFolder = createCenteredButton("Copy Folder Path");
     private final JButton copyFile = createCenteredButton("Copy File Path");
@@ -157,6 +147,10 @@ class CharacterStateExporterPanel extends PluginPanel
         holdingsLabel.setToolTipText("Local holdings API · enabled containers observed together in the last saved snapshot");
         holdingsLabel.setVisible(false);
         add(holdingsLabel);
+        scheduleLabel.setAlignmentX(CENTER_ALIGNMENT);
+        scheduleLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+        scheduleLabel.setVisible(false);
+        add(scheduleLabel);
 
         extrasLabel.setAlignmentX(CENTER_ALIGNMENT);
         extrasLabel.setVisible(false);
@@ -222,7 +216,7 @@ class CharacterStateExporterPanel extends PluginPanel
         add(Box.createRigidArea(new Dimension(0, 10)));
 
         // Buttons
-        JButton exportAllButton = createCenteredButton("Sync Available");
+        JButton exportAllButton = createCenteredButton("Export All Data");
         exportAllButton.addActionListener(e -> exportAllAction.run());
         add(exportAllButton);
 
@@ -309,10 +303,8 @@ class CharacterStateExporterPanel extends PluginPanel
 
         JLabel notesLabel = new JLabel(
             "<html>"
-                + "'Sync Available' exports Stats, Quests, Diaries, Tasks, "
-                + "Inventory &amp; Equipment.<br><br>"
-                + "Bank, Potion Storage &amp; Seed Vault need to be opened in-game.<br><br>"
-                + "Collection Log needs to have each entry clicked in-game."
+                + "Export All Data saves enabled sources. Open your bank first for current holdings.<br><br>"
+                + "Use Export frequency in settings to schedule snapshots. Unavailable sources may retain older files."
                 + "</html>"
         );
         notesLabel.setHorizontalAlignment(JLabel.LEFT);
@@ -345,6 +337,15 @@ class CharacterStateExporterPanel extends PluginPanel
                 }
             }
             refreshFileDropdown();
+        });
+    }
+
+    void setSchedule(String summary)
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            scheduleLabel.setVisible(summary != null);
+            scheduleLabel.setText(summary);
         });
     }
 
@@ -395,11 +396,6 @@ class CharacterStateExporterPanel extends PluginPanel
             accountLabel.setText("Not logged in");
             accountLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
             directoryLabel.setText("character-exporter/");
-            synchronized (manualSyncLock)
-            {
-                manualSyncInProgress = false;
-                manualSyncOutcomes.clear();
-            }
             for (int i = 0; i < DATASET_KEYS.length; i++)
             {
                 StatusRow row = statusRows.get(DATASET_KEYS[i]);
@@ -416,16 +412,6 @@ class CharacterStateExporterPanel extends PluginPanel
         });
     }
 
-    void beginManualSync()
-    {
-        synchronized (manualSyncLock)
-        {
-            manualSyncInProgress = true;
-            manualSyncOutcomes.clear();
-        }
-
-    }
-
     void markExported(String datasetKey)
     {
         String time = formatStatusTime(Instant.now());
@@ -435,7 +421,6 @@ class CharacterStateExporterPanel extends PluginPanel
             setRowState(datasetKey, time, "Updated", Color.GREEN, tooltip);
             refreshFileDropdown();
         });
-        recordManualOutcome(datasetKey, SyncOutcome.UPDATED);
     }
 
     void markChecked(String datasetKey)
@@ -446,7 +431,6 @@ class CharacterStateExporterPanel extends PluginPanel
         {
             setRowState(datasetKey, time, "Up to date", Color.GREEN, tooltip);
         });
-        recordManualOutcome(datasetKey, SyncOutcome.UP_TO_DATE);
     }
 
     void markUnavailable(String datasetKey, String detail, String tooltip)
@@ -473,17 +457,6 @@ class CharacterStateExporterPanel extends PluginPanel
                 );
             }
         });
-        recordManualOutcome(datasetKey, SyncOutcome.UNAVAILABLE);
-    }
-
-    /**
-     * Called for datasets the Sync button cannot update (e.g. collection log).
-     * Records the sync outcome so the sync-complete counter advances, but leaves
-     * the row display exactly as it was.
-     */
-    void skipDatasetInSync(String datasetKey)
-    {
-        recordManualOutcome(datasetKey, SyncOutcome.UNAVAILABLE);
     }
 
     void markFailed(String datasetKey, String tooltip)
@@ -495,7 +468,6 @@ class CharacterStateExporterPanel extends PluginPanel
             new Color(196, 64, 64),
             tooltip
         ));
-        recordManualOutcome(datasetKey, SyncOutcome.FAILED);
     }
 
     void restoreFromDisk(Path accountDir)
@@ -563,24 +535,6 @@ class CharacterStateExporterPanel extends PluginPanel
         Path dir = currentOutputDir;
         String fileName = datasetFiles.get(datasetKey);
         return dir != null && fileName != null && Files.isRegularFile(dir.resolve(fileName));
-    }
-
-    private void recordManualOutcome(String datasetKey, SyncOutcome outcome)
-    {
-        synchronized (manualSyncLock)
-        {
-            if (!manualSyncInProgress)
-            {
-                return;
-            }
-
-            if (!datasetFiles.containsKey(datasetKey)) return;
-            manualSyncOutcomes.put(datasetKey, outcome);
-            if (manualSyncOutcomes.size() == DATASET_KEYS.length)
-            {
-                manualSyncInProgress = false;
-            }
-        }
     }
 
     static String formatStatusTime(Instant instant)

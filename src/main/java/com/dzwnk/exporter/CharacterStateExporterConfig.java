@@ -33,9 +33,20 @@ import net.runelite.client.config.ConfigItem;
 public interface CharacterStateExporterConfig extends Config
 {
     @ConfigItem(
+        keyName = "exportFrequency",
+        name = "Export frequency",
+        description = "Manual only by default. Export All Data runs now and restarts the selected interval.",
+        position = -1
+    )
+    default ExportFrequency exportFrequency()
+    {
+        return ExportFrequency.MANUAL;
+    }
+
+    @ConfigItem(
         keyName = "exportCharacter",
         name = "Export character",
-        description = "Write character stats and lightweight live state"
+        description = "Write character stats and account details"
     )
     default boolean exportCharacter()
     {
@@ -85,7 +96,7 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportBank",
         name = "Export bank",
-        description = "Write bank snapshot on bank container changes"
+        description = "Write bank snapshot"
     )
     default boolean exportBank()
     {
@@ -95,7 +106,7 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportPotionStorage",
         name = "Export potion storage",
-        description = "Write potion storage snapshot when potion storage is opened or changed"
+        description = "Write potion storage snapshot"
     )
     default boolean exportPotionStorage()
     {
@@ -105,7 +116,7 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportSeedVault",
         name = "Export seed vault",
-        description = "Write seed vault snapshot on seed-vault container changes"
+        description = "Write seed vault snapshot"
     )
     default boolean exportSeedVault()
     {
@@ -115,7 +126,7 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportInventory",
         name = "Export inventory",
-        description = "Write carried-inventory snapshot on inventory container changes"
+        description = "Write carried-inventory snapshot"
     )
     default boolean exportInventory()
     {
@@ -125,7 +136,7 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportGroupStorage",
         name = "Export group storage",
-        description = "Write shared group storage when opened or changed on a Group Ironman account"
+        description = "Write shared group storage on a Group Ironman account"
     )
     default boolean exportGroupStorage()
     {
@@ -135,7 +146,7 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportEquipment",
         name = "Export equipment",
-        description = "Write worn-equipment snapshot on equipment container changes"
+        description = "Write worn-equipment snapshot"
     )
     default boolean exportEquipment()
     {

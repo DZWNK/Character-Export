@@ -36,13 +36,9 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
-import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.LongSupplier;
 import net.runelite.api.Item;
 import static com.dzwnk.exporter.CharacterStateExporterPlugin.ContainerKind.BANK;
 import static com.dzwnk.exporter.CharacterStateExporterPlugin.ContainerKind.EQUIPMENT;
@@ -53,23 +49,7 @@ final class HoldingsApi
 {
     private final String loginId = UUID.randomUUID().toString();
     private final Map<ContainerKind, Observation> previous = new EnumMap<>(ContainerKind.class);
-    private EnumSet<ContainerKind> enabled = EnumSet.noneOf(ContainerKind.class);
-    private EnumSet<ContainerKind> available = EnumSet.noneOf(ContainerKind.class);
-    private final AtomicReference<Capture> queued = new AtomicReference<>();
-    private final LongSupplier clock;
-    private boolean dirty = true;
-    private volatile long retryAt;
     private volatile String status = "Holdings: waiting";
-
-    HoldingsApi()
-    {
-        this(System::currentTimeMillis);
-    }
-
-    HoldingsApi(LongSupplier clock)
-    {
-        this.clock = clock;
-    }
 
     String status()
     {
@@ -78,43 +58,12 @@ final class HoldingsApi
 
     void failed()
     {
-        status = "Holdings: retrying write";
-        retryAt = clock.getAsLong() + 5000;
+        status = "Holdings: export failed";
     }
 
     void published(Capture capture)
     {
-        retryAt = 0;
         status = capture.summary;
-    }
-
-    // Per login. Taking the slot before writing lets the next tick queue one successor.
-    void enqueue(Capture next, Consumer<Runnable> submit, Consumer<Capture> publish)
-    {
-        if (queued.getAndSet(next) == null)
-        {
-            submit.accept(() -> publish.accept(queued.getAndSet(null)));
-        }
-    }
-
-    void changed()
-    {
-        dirty = true;
-    }
-
-    boolean needsCapture(EnumSet<ContainerKind> settings, Set<ContainerKind> loaded)
-    {
-        long retry = retryAt;
-        if (retry != 0)
-        {
-            if (clock.getAsLong() < retry)
-            {
-                return false;
-            }
-            retryAt = 0;
-            return true;
-        }
-        return dirty || !enabled.equals(settings) || !available.equals(loaded);
     }
 
     private static final class Observation
@@ -164,7 +113,7 @@ final class HoldingsApi
             }
             if (kind == BANK && active && items == null)
             {
-                section.put("refresh_hint", "Open your bank and wait for a game tick.");
+                section.put("refresh_hint", "Open your bank, wait for it to load and click Export All Data.");
             }
             index.put(kind.getDatasetKey(), new LinkedHashMap<>(section));
             if (last != null)
@@ -173,11 +122,8 @@ final class HoldingsApi
             }
             sections.put(kind.getDatasetKey(), section);
         }
-        enabled = settings.clone();
-        available = observed;
         previous.clear();
         previous.putAll(next);
-        dirty = false;
         Map<String, Object> header = new LinkedHashMap<>();
         header.put("schema_version", 1);
         header.put("plugin_version", version);

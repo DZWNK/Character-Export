@@ -15,10 +15,10 @@ Exit codes are 0 for command success, 1 for an error and 2 for missing evidence.
 ## Manual login and live checklist
 
 1. Wait for the Jagex Accounts sidebar. If it is closed, click the white angular X with the **Jagex Accounts** tooltip. **Existing User** can display a download prompt in this window. Use **Add Jagex Account** in the sidebar and complete the official sign-in yourself. Select the character, then **Play Now**. On subsequent launches select a listed character. See [RuneLite's account guide](https://github.com/runelite/runelite/wiki/Using-Jagex-Accounts).
-2. Enable **Local holdings API**, character, bank, equipment and inventory in Character Export settings. Allow a tick after each action and wait for the matching watcher result. Stay on one character for the entire run.
+2. Enable **Local holdings API**, character, bank, equipment and inventory in Character Export settings. Keep Manual only selected. Click **Export All Data** now and after each action in steps 3–5, once the source loads. Wait for each watcher result. Stay on one character for the entire run.
 3. Open the bank and check **3/3 observed** against a real singleton, a placeholder and a stack. Have one ordinary equippable item in inventory. Close the bank and wait for **closed**.
 4. Equip or remove an unstacked item with the bank closed. Keep other inventory contents unchanged. The watcher checks that equipment changed and combined inventory and equipment quantities stayed constant.
-5. Reopen the bank and wait for **reopen**. Hop worlds manually. Wait for a new holdings login ID and the **hop** result. Use **Sync Available** after hopping to refresh the individual inventory and equipment files.
+5. Reopen the bank and wait for **reopen**. Hop worlds manually and click **Export All Data** after loading. Wait for a new holdings login ID and the **hop** result.
 6. Log out to the game login screen. Leave the window running until **logout** passes. The watcher compares the last observed inventory and equipment against the saved individual files, including exporter session and version. Events that happen between observations can be missed. Repeat a missed action with the watcher running.
 
 No automated game input, login, credential copying or production imports. A live client still connects to RuneLite and game services. The developer command requests disabled RuneLite telemetry. Real sessions write private account files and logs under the dedicated Windows user's directory. Keep them local.
@@ -40,8 +40,8 @@ of the final game tick. No live keybind or timed input is needed.
 
 For live checks launch and watch as above. Enable **Account overview** and
 **Local holdings API** along with character, quests, inventory, equipment and
-bank. Click **Sync Available** before opening the bank. Run `./dev overview`
-between actions. Check the unknown bank, open and close it, disable and
+bank. Click **Export All Data** before opening the bank. Run `./dev overview`
+after exporting each change. Check the unknown bank, open and close it, disable and
 restore equipment, sync again, make a small XP gain, hop, sync and log out
 at a normal pace. Confirm the final overview marks the login ended. Use
 the next character to check a different login and separate directory.
@@ -82,18 +82,18 @@ before a separately authorised push or submission.
 1. Build with ./dev check, then launch the isolated developer client with
    ./dev launch. The owner handles all login, gameplay and logout input.
    Keep character export and Account overview on. Use a normal world.
-2. Before enabling the new switches, run ./dev review --defaults. This
+2. Before enabling the new switches, click **Export All Data** and run ./dev review --defaults. This
    checks all nine settings against the current overview. On a reused
    profile record the existing choices before deliberately switching them
    off. A reset checks disabled behavior only.
-3. Enable the nine switches in the README table and use Sync Available.
+3. Enable the nine switches in the README table and use Export All Data.
    Run ./dev review. Check character combat level, quest points and account
    type against visible values. Compare Slayer points, streaks, blocks,
    toggles, prayer and Auto-weed ownership where available.
 4. Visit an accessible patch and wait two game ticks. Check a familiar
    reward, tool or boss counter. Review the overview, copied file path,
    optional re-enable, hop and final logout with ./dev review after each
-   transition. Use ./dev overview for the wider file check if the original
+   transition. Click **Export All Data** before each logged-in check. Use ./dev overview for the wider file check if the original
    holdings sources are enabled. The owner can log out at a normal pace.
 5. Record inaccessible panels, unobserved slots and untested timers separately.
    Never require a purchase, trade, exact timing, subscription or a scan
@@ -121,7 +121,6 @@ Drain measures the additional wait for a writer barrier. CPU is mean
 calling-thread time when the JVM supports it. Writes and bytes are logical
 file replacements in the account folder, determined from file metadata.
 GC and peak sampled heap cover the entire test JVM, including the harness
-and earlier phases. The writer drains between samples. Use the burst test
-in HoldingsIntegrationTest and the concurrent soak for queue behavior.
+and earlier phases. The writer drains between samples. These samples exercise ordinary activity without requesting exports. Expect zero snapshot writes. See HoldingsIntegrationTest for explicit runs and blocked writes.
 The numbers are not live frame times, disk traffic or memory retained by
 RuneLite. Profile matched real sessions separately with owner consent.

@@ -50,9 +50,9 @@ public class CharacterExportRegressionTest
             Object kind = fromCommand.invoke(null, "group_storage");
             Assert.assertSame(kind, fromCommand.invoke(null, "groupstorage"));
             java.lang.reflect.Method export = CharacterStateExporterPlugin.class.getDeclaredMethod(
-                "exportContainerSnapshot", kindClass, String.class, long.class);
+                "exportContainerSnapshot", kindClass, String.class);
             export.setAccessible(true);
-            export.invoke(plugin, kind, "test", 0L);
+            export.invoke(plugin, kind, "test");
 
             Assert.assertEquals("Account type " + accountType, groupIronman ? 1 : 0, containersRead.size());
             if (groupIronman)

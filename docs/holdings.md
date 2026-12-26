@@ -1,8 +1,8 @@
 # Local holdings API v1
 
 Enable **Local holdings API** and the three container exports, log in and open the bank.
-Wait for **Holdings: 3/3 observed**. Choose the character folder under
-`.runelite/character-exporter/` in your reader. **Sync Available** requests a new
+Click **Export All Data** after loading. Wait for **Holdings: 3/3 observed**. Choose the character folder under
+`.runelite/character-exporter/` in your reader. **Export All Data** requests a new
 capture on the next logged-in game tick. Keep the bank open until the status updates.
 The counter covers enabled sources only. A 2/2 result means one source is disabled.
 
@@ -52,7 +52,7 @@ Read `datasets.bank`, `datasets.inventory` and `datasets.equipment` individually
 |---|---|---|
 | observed | Read on this capture's game tick | An empty items array means empty |
 | cached | Earlier observation from this login | Show its date and exclude from synchronized totals |
-| unknown | No observation this login | Use the refresh hint or try Sync Available |
+| unknown | No observation this login | Use the refresh hint or try Export All Data |
 | disabled | Container export switched off | Keep the quantity unknown |
 
 For observed and cached sections, `last_observed` is the last successful read and
@@ -73,16 +73,14 @@ and cached sections in holdings.json contain `items`.
 
 ## Timing and recovery
 
-The first tick, relevant container changes, bank visibility changes, setting changes
-and manual sync trigger captures. A burst is combined on a game tick. If disk writes
-lag, one newest pending API snapshot waits behind the active write per login.
-A logout before the next tick can leave the last completed tick on disk.
-The separate container files retain their session-end flush.
+Only manual and scheduled full exports request a capture. Open the bank
+and click **Export All Data** again if it was loading. Queued captures
+can finish after logout. See the [schedule](export-schedule.md).
 
 The writer stages each document beside its target and requests atomic replacement.
 A filesystem without atomic replacement support may reject writes. On persistent
 errors check folder permissions, file locks and filesystem support. The API reports
-retrying in the sidebar and attempts another capture after five seconds while active.
+failure in the sidebar. Retry with **Export All Data** after fixing the cause.
 No atomic transaction spans both files.
 
 ## Local verification

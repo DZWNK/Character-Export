@@ -110,8 +110,6 @@ public class HoldingsApiTest
         JsonObject unseen = snapshot(false, sword, empty, empty).getAsJsonObject("bank");
         assertEquals("unknown", unseen.get("status").getAsString());
         assertFalse(unseen.has("items"));
-        assertFalse(api.needsCapture(enabled, EnumSet.of(INVENTORY, EQUIPMENT)));
-        assertTrue(api.needsCapture(enabled, enabled));
         JsonObject observed = snapshot(true, empty, empty, empty).getAsJsonObject("bank");
         assertEquals(0, observed.getAsJsonArray("items").size());
         assertEquals("observed", observed.get("status").getAsString());
@@ -122,7 +120,6 @@ public class HoldingsApiTest
         assertNotEquals(observed.get("last_observed"), reopened.get("last_observed"));
         assertEquals(observed.get("last_changed"), reopened.get("last_changed"));
         enabled.remove(BANK);
-        assertTrue(api.needsCapture(enabled, enabled));
         JsonObject disabled = snapshot(true, sword, empty, empty).getAsJsonObject("bank");
         assertEquals("disabled", disabled.get("status").getAsString());
         assertFalse(disabled.has("items"));
@@ -138,8 +135,6 @@ public class HoldingsApiTest
         HoldingsApi.Capture queued = api.capture("test", Instant.EPOCH, enabled, true,
             k -> k == BANK ? sword : empty, HoldingsApiTest::rows);
         sword[0] = new Item(777, 5);
-        api.changed();
-        assertTrue(api.needsCapture(enabled, enabled));
         api.capture("test", Instant.now(), enabled, true, k -> sword, HoldingsApiTest::rows);
         new HoldingsApi().capture("test", Instant.now(), enabled, false, k -> empty,
             HoldingsApiTest::rows).publish(second, gson);
@@ -159,58 +154,9 @@ public class HoldingsApiTest
         api.published(first);
         assertEquals("Holdings: open bank", api.status());
         api.failed();
-        assertEquals("Holdings: retrying write", api.status());
-        assertFalse(api.needsCapture(enabled, enabled));
+        assertEquals("Holdings: export failed", api.status());
         api.published(api.capture("test", Instant.now(), enabled, true, k -> empty, HoldingsApiTest::rows));
         assertEquals("Holdings: 3/3 observed", api.status());
-        assertFalse(api.needsCapture(enabled, enabled));
-    }
-
-    @Test
-    public void lateContainerTriggersOnceWithoutAnEvent()
-    {
-        api.capture("test", Instant.EPOCH, enabled, true, k -> k == BANK ? null : empty, HoldingsApiTest::rows);
-        assertFalse(api.needsCapture(enabled, EnumSet.of(INVENTORY, EQUIPMENT)));
-        assertTrue(api.needsCapture(enabled, enabled));
-        api.capture("test", Instant.EPOCH, enabled, true, k -> empty, HoldingsApiTest::rows);
-        assertFalse(api.needsCapture(enabled, enabled));
-        assertTrue(api.needsCapture(enabled, EnumSet.of(BANK, INVENTORY)));
-    }
-
-    @Test
-    public void failedPublicationSchedulesRetryEvenWithoutNewEvents()
-    {
-        java.util.concurrent.atomic.AtomicLong clock = new java.util.concurrent.atomic.AtomicLong(100);
-        HoldingsApi retry = new HoldingsApi(clock::get);
-        retry.capture("test", Instant.EPOCH, enabled, true, k -> empty, HoldingsApiTest::rows);
-        retry.failed();
-        clock.addAndGet(4999);
-        assertFalse(retry.needsCapture(enabled, enabled));
-        clock.incrementAndGet();
-        assertTrue(retry.needsCapture(enabled, enabled));
-    }
-
-    @Test
-    public void slowWriterRetainsOnlyLatestSnapshotAndHandlesArrivalDuringWrite()
-    {
-        List<Runnable> queue = new ArrayList<>();
-        List<HoldingsApi.Capture> results = new ArrayList<>();
-        HoldingsApi.Capture next = api.capture("test", Instant.EPOCH, enabled, true, k -> empty, HoldingsApiTest::rows);
-        HoldingsApi.Capture latest = null;
-        for (int i = 0; i < 100; i++)
-        {
-            latest = api.capture("test", Instant.ofEpochSecond(i), enabled, true, k -> sword, HoldingsApiTest::rows);
-            api.enqueue(latest, queue::add, current ->
-            {
-                results.add(current);
-                api.enqueue(next, queue::add, results::add);
-            });
-        }
-        assertEquals(1, queue.size());
-        queue.remove(0).run();
-        assertEquals(1, queue.size());
-        queue.remove(0).run();
-        assertEquals(List.of(latest, next), results);
     }
 
     @Test

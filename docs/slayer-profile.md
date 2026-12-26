@@ -1,8 +1,7 @@
 # Slayer profile v1
 
 Enable **Export Slayer profile**. On a normal world the plugin writes
-`slayer_profile.json` in the character directory after login, on relevant
-changes at a game tick and on Sync Available. Assignment details remain
+`slayer_profile.json` in the character directory at export time. Assignment details remain
 in the separately controlled slayer_task.json in plugin data.
 
 | Field | Client source | Meaning |

@@ -1,6 +1,11 @@
 # Changes
 
-## Unreleased local preview · 0.8.0-dev
+## 0.8.0 · Unreleased
+
+* Players can save all enabled, available data with **Export All Data**.
+  **Manual only** is the default. Optional 1, 3 and 6 hour intervals
+  replace repeated updates during ordinary play. See the [design and
+  migration notes](docs/export-schedule.md).
 
 * Introduces paired personal holdings and a separate account overview with
   refresh hints, login identity and file status.
@@ -15,5 +20,4 @@
 * Adds fictional fixtures, file schemas, aggregate health checks and four
   local reader examples. See [migration notes](docs/consumers.md).
 
-The owner has tested the holdings and overview baseline. Live comparisons
-for the later additions are pending. No release or Hub submission is implied.
+Live checks of the earlier preview predate the new schedule. This version still needs a live pass and separate Plugin Hub review.

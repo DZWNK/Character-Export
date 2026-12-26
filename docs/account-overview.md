@@ -1,6 +1,6 @@
 # Account overview v1
 
-Enable **Account overview** in Character Export, then use **Sync Available**.
+Enable **Account overview** in Character Export, then use **Export All Data**.
 The optional account_overview.json in the character folder indexes available datasets.
 It defaults to off. Existing files stay on disk when settings are disabled.
 Run `python3 examples/overview.py ACCOUNT_DIRECTORY` to inspect the index.
@@ -40,11 +40,9 @@ placeholders. Use owned_quantity for ownership.
 
 Holdings v1 keeps its own login identity. Match holdings_login_id and capture_id
 to the [holdings pair](holdings.md) and check each container's own timestamps.
-changes_after_tick means a change arrived after the last completed capture.
-At logout this also covers character identity fields, combat, diaries,
-Slayer assignments and the optional variable-based exports. The index flags
-the last complete reading as potentially stale. No logout-time client variables
-are read to reconstruct a missing tick.
+A snapshot describes the last run. Changes between exports do not flag
+the file as stale. Older previews could report changes_after_tick.
+Logout can mark an existing index ended without rereading the account.
 Separate files can have newer data. Wait for another complete observation
 before calculating synchronized totals. The overview is an index, not an
 atomic transaction across files. Retry a mismatched revision and keep the
