@@ -16,6 +16,12 @@ enum OptionalDataset
         boolean enabled(CharacterStateExporterConfig c) { return c.exportUnlocks(); }
         boolean changed(int bit, int varp) { return Unlocks.changed(bit, varp); }
         Map<String, Object> capture(Client c) { return Unlocks.capture(c); }
+    },
+    STORAGE_SIGNALS("storage_signals", "Use Sync Available on a normal world.")
+    {
+        boolean enabled(CharacterStateExporterConfig c) { return c.exportStorageSignals(); }
+        boolean changed(int bit, int varp) { return StorageSignals.changed(bit, varp); }
+        Map<String, Object> capture(Client c) { return StorageSignals.capture(c); }
     };
 
     static final OptionalDataset[] ALL = values();

@@ -221,4 +221,14 @@ public interface CharacterStateExporterConfig extends Config
     {
         return false;
     }
+
+    @ConfigItem(
+        keyName = "exportStorageSignals",
+        name = "Export storage signals",
+        description = "Save raw tool leprechaun and item charge readings without adding them to owned totals."
+    )
+    default boolean exportStorageSignals()
+    {
+        return false;
+    }
 }

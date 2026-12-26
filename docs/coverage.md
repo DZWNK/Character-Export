@@ -1,0 +1,42 @@
+# Dataset coverage
+
+Reviewed with RuneLite 1.13.10 on 2026-12-26. Each key maps to a JSON file
+of the same name. Files replace the previous snapshot per character and
+survive logout and disabling. The overview is the authority for this login.
+A missing file, disabled source, pending write or unavailable interface proves
+nothing about ownership. A zero count is meaningful only for a loaded source.
+Examples in the last column refer to offline fixtures and test cases.
+No interface comparison is implied by a successful compile.
+
+| Key and fields | Source and provenance | Required observation and refresh | Limits and retained information | Fixture |
+|---|---|---|---|---|
+| character skills, combat_level, account_type, quest_points | Client levels, player and variables, direct | Login, stat or relevant variable change | Unknown account codes stay unknown | characterAndSlayerHaveSeparateReliableSources |
+| quests states and counts | Quest API, direct | Login, progress change, sync | Three states only | questBurstSurvivesLogoutInsideCooldown |
+| diaries areas and tiers, complete, tasks_done, tasks, task_source | Tier variables, Karamja task bits and observed journal | Login and changes, open each journal for names | varbits, journal_cache or unknown per tier. Cached names may predate counters | karamjaPartialProgressDoesNotCompleteMultiItemTasks and appendDiaryTaskLine tests |
+| combat_achievements summary, tiers, catalogue | Direct tier counts, struct names and completion bits | Login, progress change, sync to retry incomplete load | tasks_completed uses client counters. named_tasks_completed and tasks_total cover loaded names. Missing, duplicate, out of range or inconsistent rows yield partial. New uncompleted tasks outside the bundled list may escape detection | delayedAccountResolutionPublishesInitialProgressWithoutSync and combatCatalogueIncludesTheLastCompletionWord |
+| collection_log tabs and entries_scraped | Observed widgets | Visit each page | Retains visited pages across logins. Absent pages unknown. Unlocks do not prove current ownership | visited_pages |
+| bank items, raw_id, id, quantity, owned_quantity | Direct container or observed stable empty counter | Open bank and finish loading | Closed bank is historical. Placeholders own zero, fillers excluded | freshEmptyBankWithoutContainerNeedsStableVisibleZero |
+| inventory and equipment items | Direct containers | Login and container changes | Slot IDs belong to that container | instantLogoutDrainsBlockedWriterAndLatestArrowTransfer |
+| group_storage items, ownership | Direct group container | Group account, open storage and change contents | Shared. Never add to personal totals | groupStorageIsOnlyReadForGroupIronmanAccounts |
+| seed_vault items | Direct container | Open vault | Last observed contents only | seed_vault |
+| looting_bag items | Direct container | Load bag, change contents | No inference about unseen bags | looting_bag |
+| rune_pouch items, slot, id, quantity | Direct type and quantity variables, rune enum | Login and changes | Up to six slots, ignores loadout presets. No proof of carried pouch | rune_pouch |
+| potion_storage potions, vial_count, total_doses | Client potion enums and dose scripts | Open storage or change withdrawal dose | Finished and unfinished by potion_enum_id, withdraw_item_id and unfinished. Doses do not identify vial sizes | potionStorageRowPreservesDoseCountsAndStableIdentity |
+| slayer_task task | Direct assignment variables | Normal world, login or change | Plugin data directory. Empty object for no task | SlayerTaskSnapshotTest |
+| slayer_profile points, streaks and raw flags | Direct variables | Opt in, login, change or sync | See [Slayer profile](slayer-profile.md) for slot limits | characterAndSlayerHaveSeparateReliableSources |
+| unlocks prayers, travel, rewards, auto_weed | Direct flags and derived Auto-weed state | Opt in, login, change or sync | [Selected unlocks](unlocks.md) only | distinguishesPurchasedFromEnabledAndUnknown |
+| storage_signals leprechaun and charges | Direct allowlist in StorageSignals.java | Opt in, login, change or sync | Raw FARMING_TOOLS fields include extensions. CHARGES quantity readings may be stale or lack an item instance. Never sum or treat zero as proof of absence | rawStorageSignalsAreSeparateFromOwnedTotals |
+| holdings datasets, owned_quantity | Derived from three enabled containers | Opt in, completed tick after source changes | [Pair with manifest](holdings.md). Bank can be cached | HoldingsApiTest |
+| account_overview datasets, login_id, login_ended | Publication records | Opt in, status changes and session end | [Read status before data](account-overview.md). Partial rows can also be historical | test_overview.py |
+
+## Explicit gaps
+
+Costume room and STASH contents are unknown. A selected clue hidey-hole
+signal cannot prove a complete inventory. No furniture, construction flag or
+collection unlock is converted to an owned item. A charged item variant in a
+bank does not identify a particular charge reading. No other pouch, bag or
+container is inferred from inventory names. The storage toggle is independent
+of bank, holdings and inventory.
+
+Source references include the RuneLite [variables](https://github.com/runelite/runelite/blob/master/runelite-api/src/main/java/net/runelite/api/gameval/VarbitID.java)
+and [client API](https://github.com/runelite/runelite/blob/master/runelite-api/src/main/java/net/runelite/api/Client.java).

@@ -1676,13 +1676,16 @@ public class CharacterStateExporterPlugin extends Plugin
                 {
                     // Karamja Easy/Medium/Hard have individual per-task varbits
                     tierData.put("tasks", karamjaTasks);
+                    tierData.put("task_source", "varbits");
                 }
                 else if (widgetAreaData != null && widgetAreaData.containsKey(tierName))
                 {
                     // Widget-scraped when player opened the diary journal
                     tierData.put("tasks", widgetAreaData.get(tierName));
+                    tierData.put("task_source", "journal_cache");
                 }
 
+                tierData.putIfAbsent("task_source", "unknown");
                 tierMap.put(tierName, tierData);
                 tiersPossible++;
                 if (tierComplete)
@@ -1773,7 +1776,7 @@ public class CharacterStateExporterPlugin extends Plugin
         }
 
         // Ensure task cache is loaded (may not be if plugin was hot-loaded mid-session)
-        if (combatTaskCache.isEmpty())
+        if (combatTaskCache.isEmpty() || (manualPanelRequest && combatTaskCache.size() != COMBAT_STRUCT_IDS.length))
         {
             loadCombatTaskCache();
         }
@@ -1811,6 +1814,7 @@ public class CharacterStateExporterPlugin extends Plugin
         Map<String, Object> tiers = new LinkedHashMap<>();
         int totalTasksDone = 0;
         int totalTiersComplete = 0;
+        boolean countsMatch = true;
 
         for (int i = 0; i < CA_TIER_NAMES.length; i++)
         {
@@ -1826,15 +1830,14 @@ public class CharacterStateExporterPlugin extends Plugin
                     tierTasksDone++;
                 }
             }
-            if (combatTaskCache.isEmpty())
-            {
-                tierTasksDone = client.getVarbitValue(CA_TASK_COUNT_VARBITS[i]);
-            }
-            totalTasksDone += tierTasksDone;
+            int reported = client.getVarbitValue(CA_TASK_COUNT_VARBITS[i]);
+            countsMatch &= reported == tierTasksDone;
+            totalTasksDone += reported;
 
             Map<String, Object> tier = new LinkedHashMap<>();
             tier.put("complete", tierComplete);
-            tier.put("tasks_completed", tierTasksDone);
+            tier.put("tasks_completed", reported);
+            tier.put("named_tasks_completed", tierTasksDone);
             tier.put("tasks_total", tasks.size());
             tier.put("tasks", tasks);
             tiers.put(tierName, tier);
@@ -1845,7 +1848,6 @@ public class CharacterStateExporterPlugin extends Plugin
             }
         }
 
-        // If cache is empty (struct loading failed), fall back to varbit counts
         boolean namedDataAvailable = !combatTaskCache.isEmpty();
 
         Map<String, Object> payload = basePayload(reason);
@@ -1853,6 +1855,12 @@ public class CharacterStateExporterPlugin extends Plugin
             "total_tasks_completed", totalTasksDone,
             "total_tiers_completed", totalTiersComplete,
             "named_data_available", namedDataAvailable
+        ));
+        payload.put("catalogue", ImmutableMap.of(
+            "expected", COMBAT_STRUCT_IDS.length,
+            "loaded", combatTaskCache.size(),
+            "counts_match", countsMatch,
+            "consistent", countsMatch && combatTaskCache.size() == COMBAT_STRUCT_IDS.length
         ));
         payload.put("tiers", tiers);
 
@@ -1872,7 +1880,7 @@ public class CharacterStateExporterPlugin extends Plugin
     private void loadCombatTaskCache()
     {
         combatTaskCache.clear();
-        int loaded = 0;
+        Set<Integer> seen = new java.util.HashSet<>();
         for (int sortId = 0; sortId < COMBAT_STRUCT_IDS.length; sortId++)
         {
             int structId = COMBAT_STRUCT_IDS[sortId];
@@ -1884,18 +1892,18 @@ public class CharacterStateExporterPlugin extends Plugin
             String name = struct.getStringValue(CA_PARAM_NAME);
             if (name == null || name.isEmpty())
             {
-                name = "Task " + sortId;
+                continue;
             }
             int id = struct.getIntValue(CA_PARAM_ID);
             int tier = struct.getIntValue(CA_PARAM_TIER);
-            if (tier < 1 || tier > CA_TIER_NAMES.length)
+            if (tier < 1 || tier > CA_TIER_NAMES.length || id < 0
+                || id / 32 >= COMBAT_TASK_VARPS.length || !seen.add(id))
             {
-                tier = 1;
+                continue;
             }
             combatTaskCache.add(new CombatTask(id, name, tier));
-            loaded++;
         }
-        debug("combat", "Loaded {} / {} combat tasks from game cache", loaded, COMBAT_STRUCT_IDS.length);
+        debug("combat", "Loaded {} / {} combat tasks from game cache", seen.size(), COMBAT_STRUCT_IDS.length);
     }
 
     private void scrapeDiaryJournal()
@@ -2388,6 +2396,7 @@ public class CharacterStateExporterPlugin extends Plugin
 
         Map<String, Object> payload = basePayload(reason);
         payload.put("entries_scraped", collectionLogCache.size());
+        payload.put("coverage", "visited_pages");
         payload.put("note", "Open each collection log page in-game to capture it. Data accumulates across sessions.");
         payload.put("tabs", tabs);
 
@@ -2627,6 +2636,7 @@ public class CharacterStateExporterPlugin extends Plugin
         List<Map<String, Object>> items = containerRows(kind, containerItems);
         Map<String, Object> payload = basePayload(reason);
         payload.put("kind", kind.getDatasetKey());
+        payload.put("ownership", kind == ContainerKind.GROUP_STORAGE ? "shared" : "personal");
         if (kind == ContainerKind.BANK && bankView == BankView.EMPTY && !bankContainerSeen)
         {
             payload.put("source", "visible_bank_counter");

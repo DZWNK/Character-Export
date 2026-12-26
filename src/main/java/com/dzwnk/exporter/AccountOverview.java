@@ -128,8 +128,9 @@ final class AccountOverview
         Object at = payload.get("exported_at");
         Map<String, Object> row = new LinkedHashMap<>();
         boolean partial = key.equals("collection_log") || key.equals("diaries")
+            || key.equals("storage_signals") || key.equals("unlocks")
             || (key.equals("combat_achievements")
-                && !Boolean.TRUE.equals(((Map<?, ?>) payload.get("summary")).get("named_data_available")));
+                && !Boolean.TRUE.equals(((Map<?, ?>) payload.getOrDefault("catalogue", Map.of())).get("consistent")));
         row.put("status", partial ? "partial" : "observed");
         row.put("last_observed", at);
         row.put("file_exported_at", written ? at : previous.get("file_exported_at"));

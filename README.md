@@ -24,12 +24,15 @@ and [Python example](examples/holdings.py).
 
 ## What it exports
 
+See the [coverage catalogue](docs/coverage.md) and [unlock guide](docs/unlocks.md) for sources and limitations.
+
+
 | File | Trigger | Contents |
 |------|---------|----------|
 | `character.json` | Login, stat change | Skills (level, boosted level, XP), world, player name |
 | `quests.json` | Login, varbit change | All quest states (NOT_STARTED / IN_PROGRESS / FINISHED) + counts |
 | `diaries.json` | Login, varbit change, diary journal open | 12 areas × 4 tiers: completion flag, tasks-done count, named task list |
-| `combat_achievements.json` | Login, varbit change | 655 named combat tasks with individual completion, grouped by tier |
+| `combat_achievements.json` | Login, varbit change | Client tier counts and named tasks with catalogue checks |
 | `collection_log.json` | Collection log entry viewed | Incremental per-page accumulation, organised by tab |
 | `bank.json` | Bank opened | Full bank contents with item names; placeholders are marked `"placeholder": true` and bank fillers are left out |
 | `potion_storage.json` | Potion Storage opened or changed | Stored potions with total doses and selected withdraw dose |

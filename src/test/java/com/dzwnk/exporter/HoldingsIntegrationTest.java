@@ -80,6 +80,7 @@ public class HoldingsIntegrationTest
     private int reads;
     private int xp;
     private boolean unlocksEnabled;
+    private boolean storageSignalsEnabled;
     private boolean profileEnabled;
     private final Map<Integer, Integer> bits = new HashMap<>();
     private final Map<Integer, Integer> varps = new HashMap<>();
@@ -152,6 +153,7 @@ public class HoldingsIntegrationTest
         set("config", new CharacterStateExporterConfig()
         {
             @Override public boolean exportUnlocks() { return unlocksEnabled; }
+            @Override public boolean exportStorageSignals() { return storageSignalsEnabled; }
             @Override public boolean exportSlayerProfile() { return profileEnabled; }
             @Override public boolean exportOverview() { return showOverview; }
             @Override public boolean exportHoldings() { return optedIn; }
@@ -429,6 +431,7 @@ public class HoldingsIntegrationTest
         playerName = "Example";
         set("currentAccountName", playerName);
         set("accountOutputDir", folder.getRoot().toPath());
+        bits.put(VarbitID.CA_TOTAL_TASKS_COMPLETED_EASY, 7);
         tick();
         JsonObject index = saved(AccountOverview.FILE);
         for (String key : new String[]{"character", "quests", "diaries", "combat_achievements"})
@@ -438,6 +441,10 @@ public class HoldingsIntegrationTest
         }
         assertEquals("observed", row("quests").get("status").getAsString());
         assertEquals("partial", row("diaries").get("status").getAsString());
+        JsonObject combat = saved("combat_achievements.json");
+        assertEquals(7, combat.getAsJsonObject("summary").get("total_tasks_completed").getAsInt());
+        assertFalse(combat.getAsJsonObject("catalogue").get("consistent").getAsBoolean());
+        assertEquals("partial", row("combat_achievements").get("status").getAsString());
     }
 
     @Test
@@ -712,5 +719,23 @@ public class HoldingsIntegrationTest
         clientState = GameState.LOGGED_IN;
         tick();
         assertFalse(saved("unlocks.json").has("auto_weed_purchased"));
+    }
+
+    @Test
+    public void rawStorageSignalsAreSeparateFromOwnedTotals() throws Exception
+    {
+        showOverview = storageSignalsEnabled = true;
+        bits.put(VarbitID.FARMING_TOOLS_ULTRACOMPOST, 5);
+        tick();
+        JsonObject storage = saved("storage_signals.json");
+        assertEquals(5, storage.getAsJsonObject("leprechaun").get("ultracompost").getAsInt());
+        assertFalse(storage.has("owned_quantity"));
+        assertEquals("partial", row("storage_signals").get("status").getAsString());
+        bits.put(VarbitID.CHARGES_TOME_OF_FIRE_QUANTITY, 32);
+        changed(VarbitID.CHARGES_TOME_OF_FIRE_QUANTITY, -1);
+        tick();
+        end(GameState.LOGIN_SCREEN);
+        assertEquals(32, saved("storage_signals.json").getAsJsonObject("charges")
+            .get("tome_of_fire_quantity").getAsInt());
     }
 }
