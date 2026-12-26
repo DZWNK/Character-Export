@@ -40,7 +40,7 @@ import static com.dzwnk.exporter.CharacterStateExporterPlugin.ContainerKind;
 final class AccountOverview
 {
     static final String FILE = "account_overview.json";
-    private static final Map<String, String> HINTS = Map.ofEntries(
+    private static final Map<String, String> HINTS = new LinkedHashMap<>(Map.ofEntries(
         Map.entry("character", "Log in and use Sync Available."),
         Map.entry("quests", "Use Sync Available."),
         Map.entry("diaries", "Open each diary journal for named tasks."),
@@ -55,7 +55,15 @@ final class AccountOverview
         Map.entry("looting_bag", "Open the looting bag."),
         Map.entry("rune_pouch", "Use Sync Available."),
         Map.entry("slayer_task", "Use Sync Available on a normal world."),
-        Map.entry("holdings", "Open the bank and wait for a game tick."));
+        Map.entry("holdings", "Open the bank and wait for a game tick.")));
+
+    static
+    {
+        for (OptionalDataset dataset : OptionalDataset.ALL)
+        {
+            HINTS.put(dataset.key, dataset.hint);
+        }
+    }
 
     final String loginId = UUID.randomUUID().toString();
     private final Map<String, Map<String, Object>> observations = new LinkedHashMap<>();
@@ -82,6 +90,10 @@ final class AccountOverview
                     {
                         return kind.isEnabled(config);
                     }
+                }
+                for (OptionalDataset dataset : OptionalDataset.ALL)
+                {
+                    if (dataset.key.equals(key)) return dataset.enabled(config);
                 }
                 throw new IllegalArgumentException(key);
         }

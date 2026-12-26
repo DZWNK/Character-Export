@@ -1,7 +1,7 @@
 # Account overview v1
 
 Enable **Account overview** in Character Export, then use **Sync Available**.
-The optional account_overview.json in the character folder indexes 15 datasets.
+The optional account_overview.json in the character folder indexes available datasets.
 It defaults to off. Existing files stay on disk when settings are disabled.
 Run `python3 examples/overview.py ACCOUNT_DIRECTORY` to inspect the index.
 

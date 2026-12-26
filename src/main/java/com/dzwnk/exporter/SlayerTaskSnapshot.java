@@ -27,7 +27,7 @@ final class SlayerTaskSnapshot
     static Map<String, Object> capture(Client client, List<String> worldTypes)
     {
         if (client.getGameState() != GameState.LOGGED_IN
-            || worldTypes.stream().anyMatch(SEPARATE_WORLD_TYPES::contains))
+            || !standardWorld(worldTypes))
         {
             return null;
         }
@@ -64,6 +64,11 @@ final class SlayerTaskSnapshot
     }
 
     // Use the same assignment tables as the built-in Slayer plugin.
+    static boolean standardWorld(List<String> worlds)
+    {
+        return worlds.stream().noneMatch(SEPARATE_WORLD_TYPES::contains);
+    }
+
     private static String taskName(Client client)
     {
         int target = client.getVarpValue(VarPlayerID.SLAYER_TARGET);

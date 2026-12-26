@@ -58,7 +58,7 @@ def check_overview(root, info):
             base = folder
             if key == "slayer_task":
                 base = exports.parent / "plugin-data/character-export" / folder.name
-            if key not in schema["properties"]["datasets"]["required"]:
+            if key not in schema["properties"]["datasets"]["required"] and key not in schema["properties"]["datasets"].get("properties", {}):
                 continue
             data = read_json(base / (key + ".json"))
         if not data or not matches(index, key, data):

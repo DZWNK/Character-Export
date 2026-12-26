@@ -45,6 +45,10 @@ Rapid changes to a container keep the latest snapshot for a trailing write. Logo
 and disconnect flush pending snapshots before clearing session state. Unavailable containers
 keep their last saved data.
 
+### Slayer profile and character details
+
+[Slayer profile](docs/slayer-profile.md) adds optional points, three streak counters and raw block and reward values. The existing character export includes account type, combat level when available and quest points.
+
 ### Slayer task export
 
 Enable **Export Slayer task** in Character Export settings. Once enabled, the current main-game

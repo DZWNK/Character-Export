@@ -538,6 +538,7 @@ class CharacterStateExporterPanel extends PluginPanel
                 return;
             }
 
+            if (!datasetFiles.containsKey(datasetKey)) return;
             manualSyncOutcomes.put(datasetKey, outcome);
             if (manualSyncOutcomes.size() == DATASET_KEYS.length)
             {
@@ -575,6 +576,13 @@ class CharacterStateExporterPanel extends PluginPanel
                 if (Files.isRegularFile(dir.resolve(name)))
                 {
                     files.add(name);
+                }
+            }
+            for (OptionalDataset dataset : OptionalDataset.ALL)
+            {
+                if (Files.isRegularFile(dir.resolve(dataset.file)))
+                {
+                    files.add(dataset.file);
                 }
             }
             for (String name : new String[]{"holdings.json", "manifest.json", AccountOverview.FILE})

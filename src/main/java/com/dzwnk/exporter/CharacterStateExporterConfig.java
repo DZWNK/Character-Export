@@ -201,4 +201,14 @@ public interface CharacterStateExporterConfig extends Config
     {
         return false;
     }
+
+    @ConfigItem(
+        keyName = "exportSlayerProfile",
+        name = "Export Slayer profile",
+        description = "Save Slayer points, streaks and raw master block and reward fields to slayer_profile.json"
+    )
+    default boolean exportSlayerProfile()
+    {
+        return false;
+    }
 }

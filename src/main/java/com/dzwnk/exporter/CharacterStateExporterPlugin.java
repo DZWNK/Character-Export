@@ -610,6 +610,9 @@ public class CharacterStateExporterPlugin extends Plugin
     private final Map<String, Map<String, Object>> collectionLogCache = new ConcurrentHashMap<>();
 
     private final Map<String, PendingExport> pendingExports = new LinkedHashMap<>();
+    private final EnumSet<OptionalDataset> dirtyExtras = EnumSet.noneOf(OptionalDataset.class);
+    private final EnumSet<OptionalDataset> activeExtras = EnumSet.noneOf(OptionalDataset.class);
+    private boolean identityDirty;
     private boolean progressDirty;
     private QuestState[] lastQuestStates;
     private Set<String> overviewPending = Set.of();
@@ -849,6 +852,15 @@ public class CharacterStateExporterPlugin extends Plugin
         }
         observeBankView();
         captureHoldings();
+        if (!pendingInitialCharacterExport)
+        {
+            if (identityDirty)
+            {
+                identityDirty = false;
+                exportCharacterSnapshot("identity_changed", CHARACTER_EXPORT_INTERVAL_MS);
+            }
+            captureExtras("game_tick", false);
+        }
         if (pouchDirty && !pendingInitialCharacterExport)
         {
             exportRunePouch("game_tick");
@@ -878,7 +890,9 @@ public class CharacterStateExporterPlugin extends Plugin
         combatDirty = false;
         taskDirty = false;
         updateReadinessSnapshot();
+        identityDirty = false;
         exportCharacterSnapshot("initial_game_tick");
+        captureExtras("initial_game_tick", true);
         if (collectionLogCache.isEmpty())
         {
             restoreCollectionLogCache();
@@ -952,6 +966,14 @@ public class CharacterStateExporterPlugin extends Plugin
         // client state once at the game tick, even inside the disk write interval.
         progressDirty = true;
         int varp = event.getVarpId();
+        identityDirty |= varp == VarPlayerID.QP || bit == VarbitID.IRONMAN;
+        for (OptionalDataset dataset : OptionalDataset.ALL)
+        {
+            if (activeExtras.contains(dataset) && dataset.changed(bit, varp))
+            {
+                dirtyExtras.add(dataset);
+            }
+        }
         combatDirty |= contains(COMBAT_TASK_VARPS, varp) || contains(CA_TIER_COMPLETE_VARBITS, bit)
             || contains(CA_TASK_COUNT_VARBITS, bit);
         diaryDirty |= DIARY_BITS.contains(bit);
@@ -1369,6 +1391,14 @@ public class CharacterStateExporterPlugin extends Plugin
         payload.put("game_state", gameState.name());
         payload.put("world_types", worldTypes());
         payload.put("stats", buildStats());
+        int account = client.getVarbitValue(VarbitID.IRONMAN);
+        payload.put("account_type_raw", account);
+        payload.put("account_type", accountType(account));
+        if (player != null && player.getCombatLevel() > 0)
+        {
+            payload.put("combat_level", player.getCombatLevel());
+        }
+        payload.put("quest_points", client.getVarpValue(VarPlayerID.QP));
 
         debug("character", "Prepared character export reason={} world={}", reason, client.getWorld());
         updateDatasetStatus("character", "prepared", "ready_to_write", ImmutableMap.of(
@@ -1376,6 +1406,42 @@ public class CharacterStateExporterPlugin extends Plugin
             "world", client.getWorld()
         ));
         scheduleExport("character", CHARACTER_FILE, payload, minimumIntervalMs);
+    }
+
+    private void captureExtras(String reason, boolean force)
+    {
+        if (accountOutputDir == null || client.getGameState() != GameState.LOGGED_IN)
+        {
+            return;
+        }
+        for (OptionalDataset dataset : OptionalDataset.ALL)
+        {
+            if (!dataset.enabled(config))
+            {
+                activeExtras.remove(dataset);
+                dirtyExtras.remove(dataset);
+                pendingExports.remove(dataset.file);
+                continue;
+            }
+            boolean first = activeExtras.add(dataset);
+            if (!dirtyExtras.remove(dataset) && !first && !force)
+            {
+                continue;
+            }
+            if (!SlayerTaskSnapshot.standardWorld(worldTypes()))
+            {
+                continue;
+            }
+            Map<String, Object> data = dataset.capture(client);
+            if (data != null)
+            {
+                Map<String, Object> payload = basePayload(reason);
+                payload.put("schema_version", 1);
+                payload.put("kind", dataset.key);
+                payload.putAll(data);
+                scheduleExport(dataset.key, dataset.file, payload, first || force ? 0L : CONTAINER_EXPORT_INTERVAL_MS);
+            }
+        }
     }
 
     private void exportSlayerTaskSnapshot(long minimumIntervalMs)
@@ -2734,6 +2800,22 @@ public class CharacterStateExporterPlugin extends Plugin
         return row;
     }
 
+    // RuneLite Varbits.ACCOUNT_TYPE. The legacy AccountType enum omits unranked groups.
+    static String accountType(int value)
+    {
+        switch (value)
+        {
+            case 0: return "NORMAL";
+            case 1: return "IRONMAN";
+            case 2: return "ULTIMATE_IRONMAN";
+            case 3: return "HARDCORE_IRONMAN";
+            case 4: return "GROUP_IRONMAN";
+            case 5: return "HARDCORE_GROUP_IRONMAN";
+            case 6: return "UNRANKED_GROUP_IRONMAN";
+            default: return "UNKNOWN";
+        }
+    }
+
     private boolean isGroupIronmanAccount()
     {
         // ClientThread can run during STARTING, before the varp array exists.
@@ -2935,6 +3017,9 @@ public class CharacterStateExporterPlugin extends Plugin
         overview = new AccountOverview();
         lastExportAt.clear();
         progressDirty = false;
+        activeExtras.clear();
+        dirtyExtras.clear();
+        identityDirty = false;
         lastQuestStates = null;
         overviewPending = Set.of();
         combatDirty = false;
@@ -3087,6 +3172,7 @@ public class CharacterStateExporterPlugin extends Plugin
                 holdings.changed();
             }
             exportCharacterSnapshot("manual_panel");
+            captureExtras("manual_panel", true);
             exportSlayerTaskSnapshot(0L);
             exportRunePouch("manual_panel");
             for (ContainerKind containerKind : ContainerKind.values())

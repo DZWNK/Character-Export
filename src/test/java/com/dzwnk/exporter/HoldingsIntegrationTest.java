@@ -51,6 +51,8 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.widgets.Widget;
 import org.junit.After;
 import org.junit.Before;
@@ -77,6 +79,9 @@ public class HoldingsIntegrationTest
     private boolean bankEnabled = true;
     private int reads;
     private int xp;
+    private boolean profileEnabled;
+    private final Map<Integer, Integer> bits = new HashMap<>();
+    private final Map<Integer, Integer> varps = new HashMap<>();
     private int questState = 1;
     private long now = 10000;
     private boolean showOverview;
@@ -107,7 +112,7 @@ public class HoldingsIntegrationTest
     @Before
     public void setup() throws Exception
     {
-        Player player = stub(Player.class, (method, args) -> playerName);
+        Player player = stub(Player.class, (method, args) -> method.equals("getCombatLevel") ? 76 : playerName);
         Widget bank = stub(Widget.class, (method, args) -> !bankOpen);
         Widget used = stub(Widget.class, (method, args) -> method.equals("getText") ? occupied : !bankOpen);
         Widget maximum = stub(Widget.class, (method, args) -> method.equals("getText") ? capacity : !bankOpen);
@@ -122,13 +127,14 @@ public class HoldingsIntegrationTest
                 case "getStructComposition": return null;
                 case "runScript": return null;
                 case "getIntStack": return new int[]{questState};
+                case "getVarpValue": return varps.getOrDefault(args[0], 0);
                 case "getWorld": return 301;
                 case "getWorldType": return java.util.EnumSet.noneOf(net.runelite.api.WorldType.class);
                 case "getBoostedSkillLevel": return 1;
                 case "getSkillExperience": return xp;
                 case "getVarbitValue":
                     assertEquals("No varbit access during startup", GameState.LOGGED_IN, clientState);
-                    return 0;
+                    return bits.getOrDefault(args[0], 0);
                 case "getRealSkillLevel": return 1;
                 case "getWidget":
                     switch ((int) args[0])
@@ -144,6 +150,7 @@ public class HoldingsIntegrationTest
         }));
         set("config", new CharacterStateExporterConfig()
         {
+            @Override public boolean exportSlayerProfile() { return profileEnabled; }
             @Override public boolean exportOverview() { return showOverview; }
             @Override public boolean exportHoldings() { return optedIn; }
             @Override public boolean exportBank() { return bankEnabled; }
@@ -623,5 +630,60 @@ public class HoldingsIntegrationTest
     {
         java.util.Arrays.stream(panel.getComponents()).filter(JButton.class::isInstance)
             .map(JButton.class::cast).filter(b -> text.equals(b.getText())).findFirst().orElseThrow().doClick(0);
+    }
+
+    private void changed(int bit, int varp)
+    {
+        net.runelite.api.events.VarbitChanged event = new net.runelite.api.events.VarbitChanged();
+        event.setVarbitId(bit);
+        event.setVarpId(varp);
+        plugin.onVarbitChanged(event);
+    }
+
+    @Test
+    public void characterAndSlayerHaveSeparateReliableSources() throws Exception
+    {
+        showOverview = true;
+        bits.put(VarbitID.IRONMAN, 1);
+        assertEquals("UNRANKED_GROUP_IRONMAN", CharacterStateExporterPlugin.accountType(6));
+        assertEquals("UNKNOWN", CharacterStateExporterPlugin.accountType(99));
+        varps.put(VarPlayerID.QP, 155);
+        stat(30);
+        tick();
+        JsonObject character = saved("character.json");
+        assertEquals(155, character.get("quest_points").getAsInt());
+        assertEquals(76, character.get("combat_level").getAsInt());
+        assertEquals("IRONMAN", character.get("account_type").getAsString());
+        assertEquals("disabled", row("slayer_profile").get("status").getAsString());
+        assertFalse(Files.exists(folder.getRoot().toPath().resolve("slayer_profile.json")));
+        profileEnabled = true;
+        bits.put(VarbitID.SLAYER_TASKS_COMPLETED, 31);
+        bits.put(VarbitID.SLAYER_WILDERNESS_TASKS_COMPLETED, 7);
+        varps.put(VarPlayerID.SLAYER_MORTIMER_TASKS_COMPLETED, 12);
+        bits.put(VarbitID.SLAYER_BLOCKED_KONAR_DIARY, 15);
+        bits.put(VarbitID.SLAYER_UNLOCK_SUPERIORMOBS, 1);
+        bits.put(VarbitID.SLAYER_TOGGLEOFF_SUPERIORMOBS, 1);
+        tick();
+        JsonObject first = saved("slayer_profile.json");
+        assertEquals(0, first.get("points").getAsInt());
+        assertEquals(31, first.getAsJsonObject("streaks").get("regular").getAsInt());
+        assertEquals(7, first.getAsJsonObject("streaks").get("wilderness").getAsInt());
+        assertEquals(12, first.getAsJsonObject("streaks").get("mortimer").getAsInt());
+        JsonObject raw = first.getAsJsonObject("raw");
+        assertEquals(58, raw.getAsJsonObject("block_slots").size());
+        assertEquals(15, raw.getAsJsonObject("block_slots").get("konar_diary").getAsInt());
+        assertEquals(1, raw.getAsJsonObject("rewards").get("unlock_superiormobs").getAsInt());
+        assertEquals(1, raw.getAsJsonObject("toggle_off").get("superiormobs").getAsInt());
+        bits.put(VarbitID.SLAYER_POINTS, 17);
+        changed(VarbitID.SLAYER_POINTS, -1);
+        tick();
+        end(GameState.HOPPING);
+        assertEquals(17, saved("slayer_profile.json").get("points").getAsInt());
+        clientState = GameState.LOGGED_IN;
+        tick();
+        assertNotEquals(first.get("login_id"), saved("slayer_profile.json").get("login_id"));
+        profileEnabled = false;
+        tick();
+        assertEquals("disabled", row("slayer_profile").get("status").getAsString());
     }
 }
