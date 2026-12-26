@@ -22,3 +22,13 @@ class OverviewTests(unittest.TestCase):
         self.assertFalse(matches(index, "holdings", dict(data, capture_id="d")))
         row["changes_after_tick"] = True
         self.assertFalse(matches(index, "holdings", data))
+
+
+class EndOfLoginTest(unittest.TestCase):
+    def test_late_signal_is_not_a_current_revision(self):
+        row = dict(enabled=True, status="partial", file_exported_at="before", changes_after_tick=True)
+        index = dict(login_id="a", datasets={"unlocks": row})
+        doc = dict(login_id="a", exported_at="before")
+        self.assertFalse(matches(index, "unlocks", doc))
+        row["changes_after_tick"] = False
+        self.assertTrue(matches(index, "unlocks", doc))

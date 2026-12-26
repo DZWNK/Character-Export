@@ -59,13 +59,18 @@ final class Farming
                 || (ISLAND.contains(region) && HOUSES.containsValue(varp))));
     }
 
-    // Only a game tick may advance the load guard. Manual sync cannot bypass it.
-    boolean advance(Client client)
+    private static int currentRegion(Client client)
     {
         Player player = client.getLocalPlayer();
         WorldPoint point = player == null ? null : player.getWorldLocation();
-        int next = point == null || point.getPlane() != 0 || client.getTopLevelWorldView() == null
+        return point == null || point.getPlane() != 0 || client.getTopLevelWorldView() == null
             || client.getTopLevelWorldView().isInstance() ? -1 : point.getRegionID();
+    }
+
+    // Only a game tick may advance the load guard. Manual sync cannot bypass it.
+    boolean advance(Client client)
+    {
+        int next = currentRegion(client);
         if (region != next)
         {
             region = next;
@@ -89,7 +94,7 @@ final class Farming
         {
             data.put("contract_crop_signal", CROPS[type]);
         }
-        if (settled)
+        if (settled && currentRegion(client) == region)
         {
             SignalGroups local = PatchAreas.fields(region);
             if (local != null)

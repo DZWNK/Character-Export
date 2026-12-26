@@ -947,4 +947,40 @@ public class HoldingsIntegrationTest
             }
         }
     }
+
+    @Test
+    public void preTickLogoutMarksDirtySignalsWithoutReadingClearedVariables() throws Exception
+    {
+        showOverview = profileEnabled = unlocksEnabled = true;
+        bits.put(VarbitID.SLAYER_POINTS, 23);
+        tick();
+        bits.put(VarbitID.SLAYER_POINTS, 24);
+        changed(VarbitID.SLAYER_POINTS, -1);
+        end(GameState.LOGIN_SCREEN);
+        assertEquals(23, saved("slayer_profile.json").get("points").getAsInt());
+        assertTrue(row("slayer_profile").get("changes_after_tick").getAsBoolean());
+        assertFalse(row("unlocks").has("changes_after_tick"));
+    }
+
+    @Test
+    public void mismatchedPlayerCannotOverwritePriorStatsOrStorage() throws Exception
+    {
+        showOverview = unlocksEnabled = true;
+        set("pendingInitialCharacterExport", true);
+        tick();
+        JsonObject character = saved("character.json");
+        JsonObject inventory = saved("inventory.json");
+        JsonObject unlocks = saved("unlocks.json");
+        playerName = "Other";
+        stat(500);
+        bits.put(VarbitID.FARMING_BLOCKWEEDS, 2);
+        changed(VarbitID.FARMING_BLOCKWEEDS, -1);
+        update(InventoryID.INV, new Item(882, 9));
+        now += 10000;
+        tick();
+        end(GameState.LOGIN_SCREEN);
+        assertEquals(character, saved("character.json"));
+        assertEquals(inventory, saved("inventory.json"));
+        assertEquals(unlocks, saved("unlocks.json"));
+    }
 }

@@ -13,10 +13,10 @@ def read_overview(folder):
 
 def matches(index, key, document):
     row = index["datasets"][key]
-    if row.get("pending") or not row["enabled"] or row["status"] not in {"observed", "cached", "partial"}:
+    if row.get("changes_after_tick") or row.get("pending") or not row["enabled"] or row["status"] not in {"observed", "cached", "partial"}:
         return False
     if key == "holdings":
-        return (not row.get("changes_after_tick") and bool(row.get("capture_id"))
+        return (bool(row.get("capture_id"))
                 and row["capture_id"] == document.get("capture_id")
                 and row["holdings_login_id"] == document.get("login_id"))
     return (document.get("login_id") == index["login_id"]

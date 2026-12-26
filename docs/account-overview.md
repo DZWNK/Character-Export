@@ -40,7 +40,11 @@ placeholders. Use owned_quantity for ownership.
 
 Holdings v1 keeps its own login identity. Match holdings_login_id and capture_id
 to the [holdings pair](holdings.md) and check each container's own timestamps.
-changes_after_tick means a transfer arrived after the last completed capture.
+changes_after_tick means a change arrived after the last completed capture.
+At logout this also covers character identity fields, combat, diaries,
+Slayer assignments and the optional variable-based exports. The index flags
+the last complete reading as potentially stale. No logout-time client variables
+are read to reconstruct a missing tick.
 Separate files can have newer data. Wait for another complete observation
 before calculating synchronized totals. The overview is an index, not an
 atomic transaction across files. Retry a mismatched revision and keep the

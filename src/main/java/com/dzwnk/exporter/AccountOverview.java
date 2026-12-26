@@ -156,12 +156,15 @@ final class AccountOverview
             "holdings_login_id", manifest.get("login_id")));
     }
 
-    void markUnpaired()
+    void markUnpaired(String key)
     {
-        Map<String, Object> row = new LinkedHashMap<>(observations.getOrDefault("holdings", Map.of()));
-        row.put("status", "partial");
+        Map<String, Object> row = new LinkedHashMap<>(observations.getOrDefault(key, Map.of()));
+        if (!"failed".equals(row.get("status")))
+        {
+            row.put("status", row.isEmpty() ? "unknown" : "partial");
+        }
         row.put("changes_after_tick", true);
-        observations.put("holdings", row);
+        observations.put(key, row);
     }
 
     void publish(Path dir, Gson gson, Set<String> enabled, Set<String> pending, boolean bankOpen, boolean ended) throws IOException

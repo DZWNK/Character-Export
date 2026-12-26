@@ -800,6 +800,25 @@ public class CharacterStateExporterPlugin extends Plugin
         }
     }
 
+    private boolean samePlayer()
+    {
+        Player player = client.getLocalPlayer();
+        return currentAccountName != null && player != null && player.getName() != null
+            && currentAccountName.equals(sanitizeFileName(player.getName().trim()));
+    }
+
+    private void duringLogin(Runnable action)
+    {
+        AccountOverview login = overview;
+        clientThread.invokeLater(() ->
+        {
+            if (login == overview && client.getGameState() == GameState.LOGGED_IN && samePlayer())
+            {
+                action.run();
+            }
+        });
+    }
+
     private void processTick()
     {
         updateReadinessSnapshot();
@@ -815,6 +834,15 @@ public class CharacterStateExporterPlugin extends Plugin
 
         if (currentAccountName == null || accountOutputDir == null)
         {
+            return;
+        }
+
+        if (!samePlayer())
+        {
+            holdings = null;
+            bankView = BankView.CLOSED;
+            emptyBankTicks = 0;
+            showHoldingsStatus(null);
             return;
         }
 
@@ -843,16 +871,6 @@ public class CharacterStateExporterPlugin extends Plugin
         }
         flushExports(false);
         flushContainers(false);
-        Player player = client.getLocalPlayer();
-        if (player == null || player.getName() == null
-            || !sanitizeFileName(player.getName().trim()).equals(currentAccountName))
-        {
-            holdings = null;
-            bankView = BankView.CLOSED;
-            emptyBankTicks = 0;
-            showHoldingsStatus(null);
-            return;
-        }
         observeBankView();
         captureHoldings();
         if (!pendingInitialCharacterExport)
@@ -916,6 +934,7 @@ public class CharacterStateExporterPlugin extends Plugin
     @Subscribe
     public void onStatChanged(StatChanged event)
     {
+        if (client.getGameState() != GameState.LOGGED_IN || !samePlayer()) return;
         updateReadinessSnapshot();
         debug("stat_changed", "StatChanged skill={} real={} boosted={} xp={}",
             event.getSkill(), event.getLevel(), event.getBoostedLevel(), event.getXp());
@@ -1015,12 +1034,12 @@ public class CharacterStateExporterPlugin extends Plugin
         int groupId = event.getGroupId();
         if (groupId == JOURNAL_INTERFACE_ID)
         {
-            clientThread.invokeLater(this::scrapeDiaryJournal);
+            duringLogin(this::scrapeDiaryJournal);
         }
         else if (groupId == COLLECTION_LOG_INTERFACE_ID)
         {
             // Fires when the collection log interface first opens; scrape whatever entry is visible
-            clientThread.invokeLater(this::scrapeCollectionLogPage);
+            duringLogin(this::scrapeCollectionLogPage);
         }
     }
 
@@ -1056,7 +1075,7 @@ public class CharacterStateExporterPlugin extends Plugin
         {
             if (scriptId == id)
             {
-                clientThread.invokeLater(this::scrapeCollectionLogPage);
+                duringLogin(this::scrapeCollectionLogPage);
                 return;
             }
         }
@@ -1066,7 +1085,8 @@ public class CharacterStateExporterPlugin extends Plugin
     public void onCommandExecuted(CommandExecuted event)
     {
         String command = event.getCommand();
-        if (command == null || !command.equalsIgnoreCase("charexport"))
+        if (command == null || !command.equalsIgnoreCase("charexport")
+            || client.getGameState() != GameState.LOGGED_IN || !samePlayer())
         {
             return;
         }
@@ -1089,19 +1109,19 @@ public class CharacterStateExporterPlugin extends Plugin
                 exportCharacterSnapshot("manual_command");
                 return;
             case "quests":
-                clientThread.invokeLater(() -> exportQuestSnapshot("manual_command"));
+                duringLogin(() -> exportQuestSnapshot("manual_command"));
                 return;
             case "diaries":
-                clientThread.invokeLater(() -> exportDiarySnapshot("manual_command"));
+                duringLogin(() -> exportDiarySnapshot("manual_command"));
                 return;
             case "combat":
             case "combat_achievements":
-                clientThread.invokeLater(() -> exportCombatAchievementSnapshot("manual_command"));
+                duringLogin(() -> exportCombatAchievementSnapshot("manual_command"));
                 return;
             case "log":
             case "collection_log":
             case "collectionlog":
-                clientThread.invokeLater(() -> writeCollectionLogSnapshot("manual_command"));
+                duringLogin(() -> writeCollectionLogSnapshot("manual_command"));
                 return;
             case "potions":
             case "potionstore":
@@ -1109,12 +1129,13 @@ public class CharacterStateExporterPlugin extends Plugin
                 exportPotionStorageSnapshot("manual_command");
                 return;
             case "all":
+                captureExtras("manual_command", true);
                 exportCharacterSnapshot("manual_command");
                 for (ContainerKind containerKind : ContainerKind.values())
                 {
                     exportContainerSnapshot(containerKind, "manual_command");
                 }
-                clientThread.invokeLater(() ->
+                duringLogin(() ->
                 {
                     exportQuestSnapshot("manual_command");
                     exportDiarySnapshot("manual_command");
@@ -1131,6 +1152,7 @@ public class CharacterStateExporterPlugin extends Plugin
     @Subscribe
     public void onItemContainerChanged(ItemContainerChanged event)
     {
+        if (client.getGameState() != GameState.LOGGED_IN || !samePlayer()) return;
         ItemContainer changedContainer = event.getItemContainer();
         if (changedContainer == null)
         {
@@ -1451,7 +1473,7 @@ public class CharacterStateExporterPlugin extends Plugin
                 pendingExports.remove(dataset.file);
                 continue;
             }
-            if (dataset == OptionalDataset.FARMING && !"manual_panel".equals(reason)
+            if (dataset == OptionalDataset.FARMING && reason.endsWith("game_tick")
                 && SlayerTaskSnapshot.standardWorld(worldTypes()) && observations.farming.advance(client))
             {
                 dirtyExtras.add(dataset);
@@ -3021,7 +3043,19 @@ public class CharacterStateExporterPlugin extends Plugin
         {
             return;
         }
-        boolean unpaired = ending && holdingsChangedAfterTick;
+        // Never reread client variables during logout. Preserve the last complete
+        // observation and flag signals received after that capture.
+        Set<String> unpaired = new java.util.HashSet<>();
+        if (ending)
+        {
+            if (holdingsChangedAfterTick) unpaired.add("holdings");
+            if (identityDirty) unpaired.add("character");
+            if (combatDirty) unpaired.add("combat_achievements");
+            if (diaryDirty) unpaired.add("diaries");
+            if (taskDirty) unpaired.add("slayer_task");
+            for (OptionalDataset dataset : dirtyExtras) unpaired.add(dataset.key);
+            unpaired.retainAll(enabled);
+        }
         overviewPending = pending;
         overviewSettings = enabled;
         overviewBankOpen = visible;
@@ -3030,10 +3064,7 @@ public class CharacterStateExporterPlugin extends Plugin
         {
             try
             {
-                if (unpaired)
-                {
-                    index.markUnpaired();
-                }
+                unpaired.forEach(index::markUnpaired);
                 boolean first = !Files.exists(dir.resolve(AccountOverview.FILE));
                 index.publish(dir, gson, enabled, pending, visible, ending);
                 if (first && index == overview)
@@ -3213,7 +3244,7 @@ public class CharacterStateExporterPlugin extends Plugin
         AccountOverview login = overview;
         clientThread.invokeLater(() ->
         {
-            if (login != overview) return;
+            if (login != overview || client.getGameState() != GameState.LOGGED_IN || !samePlayer()) return;
             if (holdings != null)
             {
                 holdings.changed();
