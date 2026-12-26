@@ -1,31 +1,29 @@
-# Run-Dev.ps1
-# Mirrors the WSL project source to a Windows build directory, then builds and launches
-# the RuneLite dev harness with the plugin loaded.
-#
-# Usage (from PowerShell):
-#   \\wsl$\Ubuntu\home\<you>\dzwnk-rune\tools\character-export\windows\Run-Dev.ps1
-#
-# Output log:
-#   %USERPROFILE%\.runelite\character-exporter\dev-harness.log
-
-$projectRoot = Split-Path -Parent $PSScriptRoot
-$buildDir    = "C:\Users\Public\character-export"
-$logFile     = "$env:USERPROFILE\.runelite\character-exporter\dev-harness.log"
-
-Write-Host "==> Mirroring source to $buildDir"
-New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
-robocopy $projectRoot $buildDir /MIR /XD ".gradle" "build" ".git" /XF "*.log" "*.class" | Out-Null
-
-New-Item -ItemType Directory -Force -Path (Split-Path $logFile) | Out-Null
-
-Write-Host "==> Building and launching (log: $logFile)"
-Write-Host "    Press Ctrl+C to stop."
-Push-Location $buildDir
-try
-{
-    .\gradlew.bat run 2>&1 | Tee-Object -FilePath $logFile
+# Staged alongside the tested jar by ./dev launch. No source mirror or installed-client changes.
+param(
+    [Parameter(Mandatory=$true)][guid]$Run,
+    [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$Digest
+)
+$ErrorActionPreference = 'Stop'
+$root = Join-Path $env:USERPROFILE 'character-export-dev'
+$build = Join-Path $root "builds\$Digest"
+$work = Join-Path $root "logs\$Run"
+$userHome = Join-Path $root 'home'
+$jar = Join-Path $build 'client.jar'
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $jar).Hash -ne $Digest) {
+    throw 'Staged jar does not match tested jar'
 }
-finally
-{
-    Pop-Location
+New-Item -ItemType Directory -Force -Path $userHome | Out-Null
+if (Get-Process java,javaw -ErrorAction SilentlyContinue | Where-Object {
+    $_.Id -eq (Get-Content -ErrorAction SilentlyContinue (Join-Path $root 'client.pid') | Select-Object -First 1)
+}) {
+    throw 'A development client is already running. Close it first or use ./dev watch.'
 }
+# Never pass launcher-specific account values on to the separate developer login.
+foreach ($name in 'JX_ACCESS_TOKEN','JX_REFRESH_TOKEN','JX_SESSION_ID','JX_CHARACTER_ID','JX_DISPLAY_NAME','JX_ACCOUNT_ID') {
+    [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+}
+$java = (Get-Command javaw.exe -CommandType Application | Select-Object -First 1).Source
+$arguments = @('-ea', ('"-Duser.home=' + $userHome + '"'), "-Dcharacter.export.run=$Run", '-jar', ('"' + $jar + '"'), '--developer-mode', '--disable-telemetry')
+$process = Start-Process -FilePath $java -WorkingDirectory $work -ArgumentList ($arguments -join ' ') -PassThru -RedirectStandardOutput (Join-Path $work 'stdout.log') -RedirectStandardError (Join-Path $work 'stderr.log')
+Set-Content -LiteralPath (Join-Path $root 'client.pid') -Value $process.Id -Encoding Ascii
+Set-Content -LiteralPath (Join-Path $work 'client.pid') -Value $process.Id -Encoding Ascii

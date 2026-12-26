@@ -42,11 +42,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +60,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.IntFunction;
+import java.util.function.IntPredicate;
+import java.util.function.IntUnaryOperator;
 import javax.imageio.ImageIO;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
@@ -111,7 +117,7 @@ public class CharacterStateExporterPlugin extends Plugin
 {
     private static final int BANK_FILLER_ID = 20594;
 
-    private static final String PLUGIN_VERSION = "0.7.0";
+    static final String PLUGIN_VERSION = "0.8.0-dev";
     private static final Path RUNELITE_DIR = RuneLite.RUNELITE_DIR.toPath().toAbsolutePath().normalize();
     private static final Path BASE_OUTPUT_DIR = RUNELITE_DIR.resolve("character-exporter").normalize();
     // Initialised in startUp() from the injected Gson to satisfy plugin-hub rules.
@@ -603,6 +609,8 @@ public class CharacterStateExporterPlugin extends Plugin
     // Collection log accumulated data: entry name → {tab, items, counts, last_scraped}
     private final Map<String, Map<String, Object>> collectionLogCache = new ConcurrentHashMap<>();
 
+    private HoldingsApi holdings;
+    private String holdingsStatus;
     private volatile ExecutorService writer;
     private final Map<ContainerKind, Item[]> pendingContainers = new java.util.EnumMap<>(ContainerKind.class);
     private volatile boolean pendingInitialCharacterExport;
@@ -683,6 +691,8 @@ public class CharacterStateExporterPlugin extends Plugin
     @Override
     protected void shutDown()
     {
+        holdings = null;
+        holdingsStatus = null;
         flushContainers(true);
         clientToolbar.removeNavigation(navButton);
         debug("shutdown", "plugin shutting down");
@@ -718,6 +728,8 @@ public class CharacterStateExporterPlugin extends Plugin
         if (gameState == GameState.LOGIN_SCREEN || gameState == GameState.HOPPING
             || gameState == GameState.CONNECTION_LOST)
         {
+            holdings = null;
+            showHoldingsStatus(null);
             flushContainers(true);
             lastExportAt.clear();
             pendingPotionStorageExport = false;
@@ -786,6 +798,7 @@ public class CharacterStateExporterPlugin extends Plugin
         if (client.getGameState() == GameState.LOGGED_IN && currentAccountName != null)
         {
             flushContainers(false);
+            captureHoldings();
             if (pouchDirty && !pendingInitialCharacterExport)
             {
                 exportRunePouch("game_tick");
@@ -1015,11 +1028,87 @@ public class CharacterStateExporterPlugin extends Plugin
             ItemContainer liveContainer = client.getItemContainer(kind.getInventoryId());
             if (liveContainer != null && changedContainer == liveContainer)
             {
+                if (holdings != null && (kind == ContainerKind.BANK || kind == ContainerKind.INVENTORY || kind == ContainerKind.EQUIPMENT))
+                {
+                    holdings.changed();
+                }
                 debug("container_changed", "Matched {} container", kind.getDatasetKey());
                 exportContainerSnapshot(kind, "item_container_changed", kind.getMinimumIntervalMs());
                 return;
             }
         }
+    }
+
+    private void showHoldingsStatus(String status)
+    {
+        if (!java.util.Objects.equals(status, holdingsStatus))
+        {
+            holdingsStatus = status;
+            panel.setHoldingsStatus(status);
+        }
+    }
+
+    private void captureHoldings()
+    {
+        Path dir = accountOutputDir;
+        if (!config.exportHoldings() || !writesEnabled || dir == null)
+        {
+            holdings = null;
+            showHoldingsStatus(null);
+            return;
+        }
+        Player player = client.getLocalPlayer();
+        if (player == null || player.getName() == null
+            || !sanitizeFileName(player.getName().trim()).equals(currentAccountName))
+        {
+            holdings = null;
+            showHoldingsStatus(null);
+            return;
+        }
+        if (holdings == null)
+        {
+            holdings = new HoldingsApi();
+        }
+        HoldingsApi api = holdings;
+        showHoldingsStatus(api.status());
+        EnumSet<ContainerKind> enabled = EnumSet.of(ContainerKind.BANK, ContainerKind.INVENTORY, ContainerKind.EQUIPMENT);
+        enabled.removeIf(kind -> !kind.isEnabled(config));
+        Widget bank = enabled.contains(ContainerKind.BANK) ? client.getWidget(InterfaceID.Bankmain.ITEMS) : null;
+        boolean visible = bank != null && !bank.isHidden();
+        // Presence checks are cheap. Only copy item arrays on a change or an explicit sync.
+        Map<ContainerKind, ItemContainer> sources = new EnumMap<>(ContainerKind.class);
+        for (ContainerKind kind : enabled)
+        {
+            if (kind == ContainerKind.BANK && !visible)
+            {
+                continue;
+            }
+            ItemContainer source = client.getItemContainer(kind.getInventoryId());
+            if (source != null)
+            {
+                sources.put(kind, source);
+            }
+        }
+        if (!api.needsCapture(enabled, sources.keySet()))
+        {
+            return;
+        }
+        HoldingsApi.Capture capture = api.capture(PLUGIN_VERSION, Instant.now(), enabled, visible,
+            kind -> sources.containsKey(kind) ? sources.get(kind).getItems() : null, this::containerRows);
+        api.enqueue(capture, this::submitWriter, latest ->
+        {
+            try
+            {
+                latest.publish(dir, gson);
+                api.published(latest);
+                warnedFailureKeys.remove("write:holdings");
+            }
+            catch (IOException | RuntimeException ex)
+            {
+                api.failed();
+                warnOnce("write:holdings", "Failed publishing local holdings snapshot", ex);
+            }
+        });
     }
 
     private void resolveAccount()
@@ -1036,8 +1125,10 @@ public class CharacterStateExporterPlugin extends Plugin
             return;
         }
 
+        holdings = null;
         pendingContainers.clear();
-        currentAccountName = name;
+        accountOutputDir = null;
+        currentAccountName = null;
         Path dir = BASE_OUTPUT_DIR.resolve(name).normalize();
 
         if (!dir.startsWith(BASE_OUTPUT_DIR))
@@ -1056,6 +1147,7 @@ public class CharacterStateExporterPlugin extends Plugin
             return;
         }
 
+        currentAccountName = name;
         accountOutputDir = dir;
         panel.setAccount(player.getName().trim(), dir);
         panel.restoreFromDisk(dir);
@@ -2290,7 +2382,15 @@ public class CharacterStateExporterPlugin extends Plugin
         });
     }
 
-    private void writeContainer(ContainerKind kind, String reason, Item[] containerItems)
+    List<Map<String, Object>> containerRows(ContainerKind kind, Item[] containerItems)
+    {
+        return containerRows(kind, containerItems,
+            id -> itemManager.getItemComposition(id).getPlaceholderTemplateId() != -1,
+            itemManager::canonicalize, this::safeItemName);
+    }
+
+    static List<Map<String, Object>> containerRows(ContainerKind kind, Item[] containerItems,
+        IntPredicate isPlaceholder, IntUnaryOperator canonicalize, IntFunction<String> name)
     {
         List<Map<String, Object>> items = new ArrayList<>();
         for (int slot = 0; slot < containerItems.length; slot++)
@@ -2308,14 +2408,16 @@ public class CharacterStateExporterPlugin extends Plugin
             // Bank placeholders sit in the container with quantity 1 under their own placeholder id.
             // canonicalize() turns them into the real item, so record that they are placeholders first.
             boolean placeholder = kind == ContainerKind.BANK
-                && itemManager.getItemComposition(item.getId()).getPlaceholderTemplateId() != -1;
+                && isPlaceholder.test(item.getId());
 
-            int canonicalId = itemManager.canonicalize(item.getId());
+            int canonicalId = canonicalize.applyAsInt(item.getId());
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("slot", slot);
             row.put("id", canonicalId);
+            row.put("raw_id", item.getId());
             row.put("quantity", item.getQuantity());
-            row.put("name", safeItemName(canonicalId));
+            row.put("owned_quantity", placeholder ? 0 : item.getQuantity());
+            row.put("name", name.apply(canonicalId));
             if (placeholder)
             {
                 row.put("placeholder", true);
@@ -2323,6 +2425,12 @@ public class CharacterStateExporterPlugin extends Plugin
             items.add(row);
         }
 
+        return items;
+    }
+
+    private void writeContainer(ContainerKind kind, String reason, Item[] containerItems)
+    {
+        List<Map<String, Object>> items = containerRows(kind, containerItems);
         Map<String, Object> payload = basePayload(reason);
         payload.put("kind", kind.getDatasetKey());
         payload.put("item_count", items.size());
@@ -2508,6 +2616,11 @@ public class CharacterStateExporterPlugin extends Plugin
 
     private boolean isGroupIronmanAccount()
     {
+        // ClientThread can run during STARTING, before the varp array exists.
+        if (client.getGameState() != GameState.LOGGED_IN)
+        {
+            return false;
+        }
         int accountType = client.getVarbitValue(VarbitID.IRONMAN);
         // 4 = group, 5 = hardcore group, 6 = unranked group Ironman.
         return accountType == 4 || accountType == 5 || accountType == 6;
@@ -2704,6 +2817,10 @@ public class CharacterStateExporterPlugin extends Plugin
         panel.skipDatasetInSync("collection_log");
         clientThread.invokeLater(() ->
         {
+            if (holdings != null)
+            {
+                holdings.changed();
+            }
             exportCharacterSnapshot("manual_panel");
             exportSlayerTaskSnapshot(0L);
             exportRunePouch("manual_panel");
@@ -2918,14 +3035,7 @@ public class CharacterStateExporterPlugin extends Plugin
 
     private void writeTextFileSync(Path outputPath, String content) throws IOException
     {
-        Files.createDirectories(outputPath.getParent());
-        Files.write(
-            outputPath,
-            content.getBytes(StandardCharsets.UTF_8),
-            StandardOpenOption.CREATE,
-            StandardOpenOption.TRUNCATE_EXISTING,
-            StandardOpenOption.WRITE
-        );
+        SnapshotFiles.replace(outputPath, content);
     }
 
     private void submitWriter(Runnable task)
@@ -3132,7 +3242,7 @@ public class CharacterStateExporterPlugin extends Plugin
         }
     }
 
-    private enum ContainerKind
+    enum ContainerKind
     {
         BANK("bank", "bank.json", InventoryID.BANK, CONTAINER_EXPORT_INTERVAL_MS),
         SEED_VAULT("seed_vault", "seed_vault.json", InventoryID.SEED_VAULT, CONTAINER_EXPORT_INTERVAL_MS),

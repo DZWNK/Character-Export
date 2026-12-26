@@ -28,8 +28,9 @@ package com.dzwnk.exporter;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Desktop;
 import java.awt.Dimension;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,6 +40,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -49,6 +51,7 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import lombok.extern.slf4j.Slf4j;
@@ -116,16 +119,26 @@ class CharacterStateExporterPanel extends PluginPanel
     private final Map<String, String> datasetFiles = new LinkedHashMap<>();
     private final JLabel directoryLabel;
     private final JLabel accountLabel;
-    private final JComboBox<String> openFileDropdown;
+    private final JLabel holdingsLabel = new JLabel();
+    private final JComboBox<String> fileDropdown;
     private volatile Path currentOutputDir;
     private final Object manualSyncLock = new Object();
     private boolean manualSyncInProgress;
     private final Map<String, SyncOutcome> manualSyncOutcomes = new LinkedHashMap<>();
-    private boolean dropdownRebuilding;
+    private final Consumer<String> clipboard;
+    private final JButton copyFolder = createCenteredButton("Copy Folder Path");
+    private final JButton copyFile = createCenteredButton("Copy File Path");
 
     CharacterStateExporterPanel(Runnable exportAllAction)
     {
+        this(exportAllAction, text -> Toolkit.getDefaultToolkit().getSystemClipboard()
+            .setContents(new StringSelection(text), null));
+    }
+
+    CharacterStateExporterPanel(Runnable exportAllAction, Consumer<String> clipboard)
+    {
         super(false);
+        this.clipboard = clipboard;
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setBorder(new EmptyBorder(10, 10, 10, 10));
 
@@ -137,6 +150,11 @@ class CharacterStateExporterPanel extends PluginPanel
         accountLabel.setAlignmentX(CENTER_ALIGNMENT);
         accountLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, accountLabel.getPreferredSize().height + 4));
         add(accountLabel);
+        holdingsLabel.setAlignmentX(CENTER_ALIGNMENT);
+        holdingsLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+        holdingsLabel.setToolTipText("Local holdings API · enabled containers observed together in the last saved snapshot");
+        holdingsLabel.setVisible(false);
+        add(holdingsLabel);
 
         // Status header
         JLabel statusHeader = new JLabel("Export Status");
@@ -204,24 +222,14 @@ class CharacterStateExporterPanel extends PluginPanel
 
         add(Box.createRigidArea(new Dimension(0, 6)));
 
-        JButton openFolderButton = createCenteredButton("Open Folder");
-        openFolderButton.addActionListener(e -> openOutputFolder());
-        add(openFolderButton);
+        copyFolder.addActionListener(e -> copyPath(copyFolder, currentOutputDir));
+        add(copyFolder);
+        add(Box.createRigidArea(new Dimension(0, 10)));
 
-        add(Box.createRigidArea(new Dimension(0, 6)));
-
-        JLabel openFileLabel = new JLabel("Open File");
-        openFileLabel.setHorizontalAlignment(JLabel.CENTER);
-        openFileLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-        openFileLabel.setAlignmentX(CENTER_ALIGNMENT);
-        openFileLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, openFileLabel.getPreferredSize().height + 2));
-        add(openFileLabel);
-        add(Box.createRigidArea(new Dimension(0, 4)));
-
-        openFileDropdown = new JComboBox<>();
-        openFileDropdown.setAlignmentX(CENTER_ALIGNMENT);
-        openFileDropdown.setFont(UIManager.getFont("Button.font"));
-        openFileDropdown.setRenderer(new DefaultListCellRenderer()
+        fileDropdown = new JComboBox<>();
+        fileDropdown.setAlignmentX(CENTER_ALIGNMENT);
+        fileDropdown.setFont(UIManager.getFont("Button.font"));
+        fileDropdown.setRenderer(new DefaultListCellRenderer()
         {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus)
@@ -232,12 +240,23 @@ class CharacterStateExporterPanel extends PluginPanel
             }
         });
         Dimension dropdownSize = new Dimension(BUTTON_WIDTH, 30);
-        openFileDropdown.setPreferredSize(dropdownSize);
-        openFileDropdown.setMinimumSize(dropdownSize);
-        openFileDropdown.setMaximumSize(dropdownSize);
-        openFileDropdown.addActionListener(e -> handleOpenFileSelection());
-        add(openFileDropdown);
-        rebuildOpenFileDropdown();
+        fileDropdown.setPreferredSize(dropdownSize);
+        fileDropdown.setMinimumSize(dropdownSize);
+        fileDropdown.setMaximumSize(dropdownSize);
+        fileDropdown.getAccessibleContext().setAccessibleName("Export file");
+        add(fileDropdown);
+        add(Box.createRigidArea(new Dimension(0, 6)));
+        copyFile.addActionListener(e ->
+        {
+            Path dir = currentOutputDir;
+            String file = (String) fileDropdown.getSelectedItem();
+            if (dir != null && file != null)
+            {
+                copyPath(copyFile, dir.resolve(file));
+            }
+        });
+        add(copyFile);
+        refreshFileDropdown();
 
         add(Box.createRigidArea(new Dimension(0, 12)));
 
@@ -318,7 +337,17 @@ class CharacterStateExporterPanel extends PluginPanel
                     row.detailLabel.setToolTipText(null);
                 }
             }
-            rebuildOpenFileDropdown();
+            refreshFileDropdown();
+        });
+    }
+
+    void setHoldingsStatus(String status)
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            holdingsLabel.setText(status);
+            holdingsLabel.setVisible(status != null);
+            refreshFileDropdown();
         });
     }
 
@@ -347,7 +376,7 @@ class CharacterStateExporterPanel extends PluginPanel
                     row.detailLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
                 }
             }
-            rebuildOpenFileDropdown();
+            refreshFileDropdown();
         });
     }
 
@@ -368,7 +397,7 @@ class CharacterStateExporterPanel extends PluginPanel
         SwingUtilities.invokeLater(() ->
         {
             setRowState(datasetKey, time, "Updated", Color.GREEN, tooltip);
-            rebuildOpenFileDropdown();
+            refreshFileDropdown();
         });
         recordManualOutcome(datasetKey, SyncOutcome.UPDATED);
     }
@@ -462,7 +491,7 @@ class CharacterStateExporterPanel extends PluginPanel
                 {
                 }
             }
-            rebuildOpenFileDropdown();
+            refreshFileDropdown();
         });
     }
 
@@ -529,95 +558,75 @@ class CharacterStateExporterPanel extends PluginPanel
         return prefix + " " + localTime.format(DATE_TIME_FMT);
     }
 
-    private void rebuildOpenFileDropdown()
+    private void refreshFileDropdown()
     {
-        if (openFileDropdown == null)
-        {
-            return;
-        }
-
-        dropdownRebuilding = true;
-        openFileDropdown.removeAllItems();
-
         Path dir = currentOutputDir;
-        for (int i = 0; i < DATASET_KEYS.length; i++)
+        copyFolder.setEnabled(dir != null);
+        java.util.List<String> files = new java.util.ArrayList<>();
+        if (dir != null)
         {
-            String datasetKey = DATASET_KEYS[i];
-            String fileName = datasetFiles.get(datasetKey);
-            if (dir != null && fileName != null && Files.exists(dir.resolve(fileName)))
+            for (String name : DATASET_FILES)
             {
-                openFileDropdown.addItem(DATASET_LABELS[i]);
+                if (Files.isRegularFile(dir.resolve(name)))
+                {
+                    files.add(name);
+                }
+            }
+            for (String name : new String[]{"holdings.json", "manifest.json"})
+            {
+                if (Files.isRegularFile(dir.resolve(name)))
+                {
+                    files.add(name);
+                }
             }
         }
-
-        openFileDropdown.setEnabled(openFileDropdown.getItemCount() > 0);
-        dropdownRebuilding = false;
-    }
-
-    private void openOutputFolder()
-    {
-        Path dir = currentOutputDir;
-        if (dir == null || !Files.isDirectory(dir))
+        // A file update must never change the selection or dismiss an open menu.
+        boolean unchanged = files.size() == fileDropdown.getItemCount();
+        for (int i = 0; unchanged && i < files.size(); i++)
         {
-            return;
+            unchanged = files.get(i).equals(fileDropdown.getItemAt(i));
         }
-
-        try
+        if (!unchanged)
         {
-            Desktop.getDesktop().open(dir.toFile());
-        }
-        catch (IOException | UnsupportedOperationException ex)
-        {
-            log.debug("Could not open output folder: {}", ex.toString());
-        }
-    }
-
-    private void openDatasetFile(String datasetKey)
-    {
-        Path dir = currentOutputDir;
-        String fileName = datasetFiles.get(datasetKey);
-        if (dir == null || fileName == null)
-        {
-            return;
-        }
-
-        Path file = dir.resolve(fileName);
-        if (!Files.isRegularFile(file))
-        {
-            return;
-        }
-
-        try
-        {
-            Desktop.getDesktop().open(file.toFile());
-        }
-        catch (IOException | UnsupportedOperationException ex)
-        {
-            log.debug("Could not open dataset file {}: {}", file, ex.toString());
-        }
-    }
-
-    private void handleOpenFileSelection()
-    {
-        if (dropdownRebuilding)
-        {
-            return;
-        }
-
-        Object selected = openFileDropdown.getSelectedItem();
-        if (!(selected instanceof String))
-        {
-            return;
-        }
-
-        String label = (String) selected;
-        for (int i = 0; i < DATASET_LABELS.length; i++)
-        {
-            if (DATASET_LABELS[i].equals(label))
+            Object selected = fileDropdown.getSelectedItem();
+            fileDropdown.setModel(new javax.swing.DefaultComboBoxModel<>(files.toArray(new String[0])));
+            if (files.contains(selected))
             {
-                openDatasetFile(DATASET_KEYS[i]);
-                break;
+                fileDropdown.setSelectedItem(selected);
             }
         }
+        fileDropdown.setEnabled(!files.isEmpty());
+        copyFile.setEnabled(!files.isEmpty());
+    }
+
+    private void copyPath(JButton button, Path path)
+    {
+        String original = button == copyFolder ? "Copy Folder Path" : "Copy File Path";
+        try
+        {
+            if (path == null || !Files.exists(path))
+            {
+                button.setText("Unavailable");
+            }
+            else
+            {
+                clipboard.accept(path.toString());
+                button.setText("Path copied");
+            }
+        }
+        catch (IllegalStateException | UnsupportedOperationException | SecurityException ex)
+        {
+            button.setText("Copy failed");
+            log.debug("Clipboard unavailable", ex);
+        }
+        Timer old = (Timer) button.getClientProperty("feedback");
+        if (old != null)
+        {
+            old.stop();
+        }
+        Timer timer = new Timer(1500, e -> button.setText(original));
+        timer.setRepeats(false);
+        button.putClientProperty("feedback", timer);
+        timer.start();
     }
 }

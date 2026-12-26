@@ -27,7 +27,7 @@ dependencies {
 }
 
 group = 'com.dzwnk'
-version = '0.7.0'
+version = '0.8.0-dev'
 
 java {
     sourceCompatibility = JavaVersion.VERSION_11
@@ -51,6 +51,8 @@ tasks.register('run', JavaExec) {
 }
 
 tasks.register('shadowJar', Jar) {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
     dependsOn configurations.testRuntimeClasspath
 
     manifest {
@@ -77,4 +79,16 @@ tasks.register('shadowJar', Jar) {
 
     archiveClassifier.set('shadow')
     archiveFileName.set("${rootProject.name}-${project.version}-all.jar")
+}
+
+tasks.register('holdingsPreview', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.dzwnk.exporter.HoldingsPreview'
+    systemProperty 'user.home', layout.buildDirectory.dir('preview-home').get().asFile.absolutePath
+    args 'benchmark'
+}
+
+tasks.withType(Test).configureEach {
+    systemProperty 'user.home', layout.buildDirectory.dir('test-home').get().asFile.absolutePath
 }

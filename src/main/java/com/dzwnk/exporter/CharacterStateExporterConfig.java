@@ -181,4 +181,14 @@ public interface CharacterStateExporterConfig extends Config
     {
         return true;
     }
+
+    @ConfigItem(
+        keyName = "exportHoldings",
+        name = "Local holdings API",
+        description = "Write holdings.json and manifest.json locally for enabled bank, inventory and equipment exports"
+    )
+    default boolean exportHoldings()
+    {
+        return false;
+    }
 }

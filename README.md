@@ -2,6 +2,19 @@
 
 A RuneLite plugin that writes your character's full state to local JSON files, for use by external tools.
 
+## Local holdings API (preview)
+
+Enable **Local holdings API** in Character Export, keep bank, inventory and equipment
+enabled, then open your bank. Wait for **Holdings: 3/3 observed** in the sidebar.
+Apps can read all three together from `holdings.json` in the existing account folder.
+The optional API is off by default. No network service or upload is involved.
+
+Open the [offline viewer](examples/holdings.html) directly from disk for fictional
+examples or to inspect a local snapshot. No installation is needed.
+
+See the [reader guide](docs/holdings.md), [JSON Schema](docs/holdings.schema.json)
+and [Python example](examples/holdings.py).
+
 ## What it exports
 
 | File | Trigger | Contents |
@@ -75,8 +88,8 @@ The plugin adds a sidebar panel showing:
 - Current account name and output folder
 - Per-dataset status (last export time or a contextual hint)
 - **Sync Available** — refreshes all datasets the client currently has in memory (skips bank, Potion Storage, and vault if not opened; skips collection log which requires in-game browsing)
-- **Open Folder** — opens the active account directory in your file browser
-- **Open File** dropdown — opens any existing export file directly
+- **Copy Folder Path** — copies the active account directory when clicked
+- **Copy File Path** — copies the selected export path when clicked. Selecting a file or refreshing the list leaves the clipboard unchanged.
 
 ## Safety model
 
@@ -87,13 +100,20 @@ This plugin uses only standard RuneLite plugin APIs. It does not:
 - automate gameplay
 - write files outside the RuneLite directory
 
+## Windows testing from WSL
+
+Run `./dev check` for offline tests. Use `./dev launch`, then `./dev watch` before
+logging in through the Jagex Accounts sidebar. Finish with `./dev verify`.
+See [the development guide](docs/development.md) for setup, the separate Windows
+profile, live steps and exit codes.
+
 ## Building
 
 Requires JDK 11+, Gradle.
 
 ```bash
 ./gradlew build         # compile and test
-./gradlew run           # launch RuneLite dev harness with the plugin loaded
+./gradlew run           # generic native launcher, uses the default RuneLite home
 ./gradlew shadowJar     # produce a runnable fat jar
 ```
 

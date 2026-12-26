@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Holdings · Character Export</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f3eb;color:#193e35;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:30px 5% 60px}
+header,.bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{border-bottom:1px solid #bfcabf;padding-bottom:18px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700}
+.brand svg{background:#184c40;border-radius:9px;padding:7px}
+small,footer{color:#496256;font-size:14px}
+h1{font:normal clamp(38px,6vw,58px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:34px 0 7px}
+h2{font:normal 28px Georgia,serif;margin:0}
+button,input,select{border:1px solid #acbab0;border-radius:7px;background:#fffefa;color:inherit;padding:10px 13px;font:inherit;max-width:100%}
+button,select{cursor:pointer}
+button{background:#164c3e;color:white;font-weight:600;border-color:#164c3e}
+button:hover{background:#216550}
+:focus-visible{outline:3px solid #a95617;outline-offset:3px}
+#source{margin-bottom:26px;overflow-wrap:anywhere}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0}
+article{padding:18px;border-radius:10px;border:1px solid #d5dacf;background:#fffefa}
+article strong{font:normal 36px Georgia,serif;display:block;margin-top:15px}
+article span{font-size:13px;padding:2px 9px;background:#d7eddf;border-radius:15px}
+article.partial span{background:#f8e3be;color:#804815}
+article small{display:block;font-size:13px}
+#summary{border-left:4px solid #276550;padding:10px 16px;background:#e3ece3}
+#summary.partial{border-color:#b5762e;background:#ffedcf;color:#784118}
+#problem{color:#912e21}
+#problem:empty{display:none}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:12px;text-align:left;border-bottom:1px solid #d2d8ce;overflow-wrap:anywhere}
+th{color:#4b6659;font-size:13px}
+td:last-child,th:last-child{text-align:right;white-space:nowrap}
+td:nth-child(3),th:nth-child(3){white-space:nowrap}
+.slot{display:none}
+td small{display:block}
+#tools{margin:32px 0 12px}
+#list{max-height:440px;overflow:auto}
+thead{position:sticky;top:0;background:#f5f3eb}
+footer{margin-top:26px}
+@media(max-width:690px){#cards{grid-template-columns:1fr;gap:8px}article{padding:12px 16px}article strong{font-size:24px;margin:4px 0}td,th{padding:8px 4px;font-size:13px}td small{font-size:12px}td:nth-child(3),th:nth-child(3){display:none}.slot{display:block}input{width:100%}main{padding-top:14px}}
+</style>
+<main>
+<header><div class="brand"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#ffe3a4" stroke-width="1.6"><path d="m12 2 10 5-10 5L2 7Z M2 12l10 5 10-5 M2 17l10 5 10-5"/></svg>Character Export</div><small>Offline viewer · API v1</small></header>
+<h1>Account holdings</h1>
+<div id="source"></div>
+<div class="bar">
+<select id="scenario" aria-label="Example capture">
+<option value="observed">Example · Bank open</option>
+<option value="cached">Example · Bank closed</option>
+<option value="unknown">Example · Bank unseen</option>
+<option value="disabled">Example · Bank disabled</option>
+</select>
+<button id="open">Open holdings.json</button>
+<input hidden type="file" id="file" accept=".json,application/json">
+</div>
+<p id="problem" role="alert"></p>
+<section id="cards" aria-label="Container status"></section>
+<p id="summary" role="status"></p>
+<div class="bar" id="tools"><h2>Item details</h2><input type="search" id="search" aria-label="Search items" placeholder="Search name or ID"></div>
+<div id="list"><table>
+<thead><tr><th>Item</th><th>Location</th><th>Slot</th><th>Owned</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<footer>Files stay in this tab. Nothing is uploaded or saved. Only bank, inventory and equipment are included. Reopen the file to see later changes.</footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const names = {bank:'Bank', inventory:'Inventory', equipment:'Equipment'};
+const states = {observed:'Observed', cached:'Cached', unknown:'Unknown', disabled:'Disabled'};
+const fmt = value => value.toLocaleString();
+const date = value => new Date(value).toLocaleString();
+function element(tag,text) {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  return e;
+}
+function sample(status) {
+  const time = '2026-12-26T17:30:00Z';
+  const row = (slot,id,name,qty,placeholder=false) => ({
+    slot,id,raw_id:placeholder ? 90002 : id,name,quantity:qty,placeholder,owned_quantity:placeholder ? 0 : qty
+  });
+  const seen = items => ({status:'observed',last_observed:time,last_changed:time,items});
+  const bank = seen([row(0,90001,'Coins',1250400),row(4,90003,'Rune sword',1,true),row(5,90004,'Gold ore',436)]);
+  bank.status = status;
+  if (status === 'cached') bank.last_observed = bank.last_changed = '2026-12-26T17:08:00Z';
+  return {schema_version:1,captured_at:time,datasets:{
+    bank:['unknown','disabled'].includes(status) ? {status} : bank,
+    inventory:seen([row(0,90001,'Coins',200),row(2,90005,'Lobster',1)]),
+    equipment:seen([row(3,90003,'Rune sword',1)])
+  }};
+}
+let entries = [];
+function renderRows() {
+  const query = $('search').value.trim().toLowerCase();
+  const fragment = document.createDocumentFragment();
+  for (const {label,cached,item} of entries) {
+    if (![item.name,item.id,item.raw_id].some(x => String(x).toLowerCase().includes(query))) continue;
+    const row = element('tr','');
+    const name = element('td',item.name || 'Unnamed item');
+    const raw = item.id !== item.raw_id ? ' · Raw ' + item.raw_id : '';
+    name.append(element('small','ID ' + item.id + raw + (item.placeholder ? ' · Placeholder' : '')));
+    const location = element('td',label + (cached ? ' (cached)' : ''));
+    const slot = element('small','Slot ' + item.slot);
+    slot.className = 'slot';
+    location.append(slot);
+    row.append(name,location,element('td',item.slot),element('td',fmt(item.owned_quantity)));
+    fragment.append(row);
+  }
+  if (!fragment.childNodes.length) {
+    const row = element('tr',''), cell = element('td','No matching items');
+    cell.colSpan = 4;
+    row.append(cell);
+    fragment.append(row);
+  }
+  $('rows').replaceChildren(fragment);
+  $('list').scrollTop = 0;
+}
+function render(data,source) {
+  if (data?.schema_version !== 1 || data.file || !Number.isFinite(Date.parse(data.captured_at)))
+    throw Error('Choose a version 1 holdings.json file.');
+  const cards = document.createDocumentFragment(), next = [], owned = new Set(), gaps = [];
+  for (const [key,label] of Object.entries(names)) {
+    const section = data.datasets?.[key];
+    if (!section || !Object.hasOwn(states,section.status)) throw Error('Missing or invalid ' + label + ' data.');
+    const {status,items,last_observed} = section;
+    const available = ['observed','cached'].includes(status);
+    if (available && (!Array.isArray(items) || !Number.isFinite(Date.parse(last_observed))))
+      throw Error('Missing items or observation time for ' + label + '.');
+    if (status !== 'observed') gaps.push(label + ' is ' + status);
+    const card = element('article',''), title = element('div','');
+    title.className = 'bar';
+    title.append(element('b',label),element('span',states[status]));
+    card.append(title);
+    if (status !== 'observed') card.className = 'partial';
+    const ids = new Set(), slots = new Set();
+    for (const item of available ? items : []) {
+      if (!Number.isSafeInteger(item.id) || !Number.isSafeInteger(item.raw_id) || item.raw_id < 1 || !Number.isSafeInteger(item.quantity) || item.quantity < 1 ||
+          !Number.isSafeInteger(item.slot) || item.slot < 0 || slots.has(item.slot) ||
+          ('placeholder' in item && typeof item.placeholder !== 'boolean') || typeof item.name !== 'string' ||
+          item.owned_quantity !== (item.placeholder ? 0 : item.quantity))
+        throw Error('Invalid item in ' + label + '.');
+      slots.add(item.slot);
+      if (item.owned_quantity > 0) { ids.add(item.id); owned.add(item.id); }
+      next.push({label,cached:status === 'cached',item});
+    }
+    card.append(element('strong',available ? fmt(ids.size) : '—'),
+      element('small',available ? 'Distinct owned IDs' : 'No observation'),
+      element('small',available ? date(last_observed) : status === 'disabled' ? 'Export switched off' : 'Waiting for data'));
+    cards.append(card);
+  }
+  $('problem').textContent = '';
+  $('cards').replaceChildren(cards);
+  $('source').textContent = source + ' · Captured ' + date(data.captured_at);
+  $('summary').className = gaps.length ? 'partial' : '';
+  $('summary').textContent = gaps.length ? 'Combined count unavailable. ' + gaps.join('. ') + '. Check settings and sync with the bank open.' :
+    fmt(owned.size) + ' distinct owned IDs across all three containers. Shared IDs count once. Placeholders contribute zero.';
+  entries = next;
+  $('search').value = '';
+  renderRows();
+}
+$('search').oninput = renderRows;
+$('scenario').onchange = () => render(sample($('scenario').value),'Fictional example');
+$('open').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  if (!file) return;
+  try {
+    if (file.size > 5 * 1024 * 1024) throw Error('File exceeds 5 MB.');
+    render(JSON.parse(await file.text()),'Local file');
+    $('scenario').selectedIndex = -1;
+  } catch (error) {
+    $('problem').textContent = 'Import failed. Previous view retained. ' + (error instanceof SyntaxError ? 'Invalid JSON.' : error.message);
+  } finally { $('file').value = ''; }
+};
+render(sample('observed'),'Fictional example');
+</script>
+</html>
