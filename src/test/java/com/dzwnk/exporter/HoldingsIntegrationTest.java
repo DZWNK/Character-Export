@@ -983,4 +983,71 @@ public class HoldingsIntegrationTest
         assertEquals(inventory, saved("inventory.json"));
         assertEquals(unlocks, saved("unlocks.json"));
     }
+
+    void previewSettings(boolean combined, boolean extras) throws Exception
+    {
+        profileEnabled = farmingEnabled = exchangeEnabled = storageSignalsEnabled = unlocksEnabled = extras;
+        bossesEnabled = rewardsEnabled = houseEnabled = kingdomEnabled = showOverview = extras;
+        optedIn = combined;
+        bankOpen = true;
+        set("pendingInitialCharacterExport", true);
+        Item[] bank = new Item[1000];
+        java.util.Arrays.setAll(bank, index -> new Item(index + 1, 1));
+        items.put(InventoryID.BANK, bank);
+        tick();
+        now += 600;
+        tick();
+        now += 600;
+        tick();
+    }
+
+    void previewStep(String action, int i)
+    {
+        now += 600;
+        switch (action)
+        {
+            case "inventory":
+                update(InventoryID.INV, new Item(882, i + 1));
+                break;
+            case "bank":
+                Item[] bank = items.get(InventoryID.BANK).clone();
+                bank[0] = new Item(1, i + 1);
+                update(InventoryID.BANK, bank);
+                break;
+            case "reopen":
+                bankOpen = i % 2 != 0;
+                break;
+            case "signals":
+                bits.put(VarbitID.SLAYER_POINTS, i + 1);
+                changed(VarbitID.SLAYER_POINTS, -1);
+                break;
+            case "idle":
+                break;
+            default:
+                throw new IllegalArgumentException(action);
+        }
+        plugin.onGameTick(new GameTick());
+    }
+
+    void drainPreview() throws Exception
+    {
+        writer.submit(() -> {}).get(10, TimeUnit.SECONDS);
+    }
+
+    @Test
+    public void allOptionsStayIdleAndRetainTheLastBurst() throws Exception
+    {
+        previewSettings(true, true);
+        JsonObject index = saved(AccountOverview.FILE);
+        int before = reads;
+        for (int i = 0; i < 100; i++) previewStep("idle", i);
+        drainPreview();
+        assertEquals(before, reads);
+        assertEquals(index, saved(AccountOverview.FILE));
+        for (int i = 0; i < 100; i++) previewStep("signals", i);
+        end(GameState.LOGIN_SCREEN);
+        drainPreview();
+        assertEquals(100, saved("slayer_profile.json").get("points").getAsInt());
+        assertTrue(saved(AccountOverview.FILE).get("login_ended").getAsBoolean());
+    }
 }

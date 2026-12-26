@@ -103,3 +103,12 @@ tasks.register('publicationSoak', JavaExec) {
     systemProperty 'user.home', layout.buildDirectory.dir('test-home').get().asFile.absolutePath
     args providers.gradleProperty('soakSeconds').orElse('10').get()
 }
+
+tasks.register('previewBenchmark', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.dzwnk.exporter.PreviewBenchmark'
+    systemProperty 'user.home', layout.buildDirectory.dir('test-home').get().asFile.absolutePath
+    systemProperty 'java.awt.headless', 'true'
+    maxHeapSize = '256m'
+}
