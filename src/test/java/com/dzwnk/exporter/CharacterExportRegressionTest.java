@@ -41,7 +41,7 @@ public class CharacterExportRegressionTest
                 "exportLootingBag", "exportPotionStorage", "exportSeedVault", "exportGroupStorage"),
             "extras", List.of("exportSlayerProfile", "exportUnlocks", "exportStorageSignals", "exportFarming",
                 "exportHouse", "exportRewards", "exportBosses", "exportKingdom", "exportExchange"),
-            "troubleshooting", List.of("debugLogging"));
+            "troubleshooting", List.of("debugLogging", "maskIdentity"));
 
         Map<String, ConfigSection> sections = new HashMap<>();
         for (Field field : type.getFields())

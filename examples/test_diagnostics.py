@@ -6,10 +6,31 @@ import shutil
 from tempfile import TemporaryDirectory
 import unittest
 
+from contracts import validate
 from diagnostics import main, report
 
 
 class DiagnosticTest(unittest.TestCase):
+    def test_original_nine_files_and_legacy_bank_totals(self):
+        sample = Path("build/legacy-preview")
+        from character_export import Character
+        reader = Character(sample.name, sample.parent)
+        self.assertEqual(reader.level("Attack")[1], 1)
+        self.assertEqual(reader.completed()[1], [])
+        self.assertEqual(reader.bank_count(101)[1], 1)
+        logins = set()
+        for name in ("character", "quests", "diaries", "combat_achievements", "inventory",
+                     "equipment", "bank", "seed_vault", "collection_log"):
+            data = json.loads((sample / (name + ".json")).read_text(encoding="utf-8"))
+            validate(name, data)
+            logins.add(data["login_id"])
+            self.assertTrue(data["session_id"])
+            self.assertTrue(data["reason"])
+            if name == "bank":
+                self.assertEqual(1, sum(row["quantity"] for row in data["items"]))
+                self.assertEqual(0, data["placeholders"][0]["owned_quantity"])
+        self.assertEqual(1, len(logins))
+
     def test_synthetic_login_and_redaction(self):
         sample = Path("build/account-preview")
         with TemporaryDirectory() as tmp:

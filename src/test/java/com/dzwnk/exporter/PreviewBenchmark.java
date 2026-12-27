@@ -74,7 +74,13 @@ public final class PreviewBenchmark
                 }
             }
         }
-        if (!action.endsWith("Export") && writes != 0) throw new AssertionError("Unexpected writes in " + action);
+        if ("automatic".equals(mode) && ("bank".equals(action) || "inventory".equals(action)))
+        {
+            // One changed container per tick, including consecutive ticks.
+            if (writes != samples)
+                throw new AssertionError("Unexpected automatic writes in " + action + " = " + writes);
+        }
+        else if (!action.endsWith("Export") && writes != 0) throw new AssertionError("Unexpected writes in " + action);
         if ("bankExport".equals(action) && writes < samples) throw new AssertionError("Missing bank writes");
         System.out.printf(Locale.ROOT, "%s %s %.3f %.3f %.3f %d %d %d %d%n",
             mode, action, p95(capture), p95(drain), processor / 1e6 / samples,
@@ -84,14 +90,21 @@ public final class PreviewBenchmark
     public static void main(String[] args) throws Exception
     {
         System.out.println("mode action capture_p95_ms drain_p95_ms cpu_mean_ms writes bytes gc heap_MiB");
-        for (String mode : new String[]{"legacy", "holdings", "combined"})
+        for (String mode : new String[]{"automatic", "legacy", "holdings", "combined"})
         {
             HoldingsIntegrationTest fixture = new HoldingsIntegrationTest();
             fixture.folder.create();
             try
             {
                 fixture.setup();
-                fixture.previewSettings(!"legacy".equals(mode), "combined".equals(mode));
+                fixture.previewSettings("holdings".equals(mode) || "combined".equals(mode), "combined".equals(mode), "automatic".equals(mode));
+                Path report = Path.of("build", "footprint", mode);
+                Files.createDirectories(report);
+                try (var files = Files.newDirectoryStream(fixture.folder.getRoot().toPath(), "*.json"))
+                {
+                    for (Path file : files)
+                        Files.copy(file, report.resolve(file.getFileName()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
                 for (String action : new String[]{"idle", "reopen", "inventory", "bank", "signals", "repeatExport", "bankExport"})
                 {
                     run(fixture, mode, action, 100);

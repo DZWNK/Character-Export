@@ -115,11 +115,11 @@ final class PlannerHistory
         Day now = days.get(days.size() - 1);
         Day first = days.get(0);
         StringBuilder changes = new StringBuilder(days.size() + " daily samples\nSince " + first.date() + "\n");
-        if (first.questPoints != null && now.questPoints != null)
+        if (!s.xp.isEmpty() && first.questPoints != null && now.questPoints != null)
             changes.append("Quest points ").append(signed(now.questPoints - first.questPoints)).append('\n');
-        if (first.tiers >= 0 && now.tiers >= 0)
+        if (s.tiers >= 0 && first.tiers >= 0 && now.tiers >= 0)
             changes.append("Diary tiers ").append(signed(now.tiers - first.tiers)).append('\n');
-        now.xp.forEach((skill, value) ->
+        if (!s.xp.isEmpty()) now.xp.forEach((skill, value) ->
         {
             int delta = value - first.xp.getOrDefault(skill, value);
             if (delta != 0) changes.append(skill).append(" ").append(signed(delta)).append(" XP\n");
@@ -137,6 +137,12 @@ final class PlannerHistory
         }
         Day start = days.get(Math.max(0, days.size() - 8));
         double elapsed = (now.timestamp - start.timestamp) / 86400.0;
+        if (elapsed <= 0) return;
+        if (!s.xp.isEmpty()) now.xp.forEach((skill, value) ->
+        {
+            int gain = value - start.xp.getOrDefault(skill, value);
+            if (gain > 0) s.rates.put(skill, gain / elapsed);
+        });
         StringBuilder estimates = new StringBuilder("Net change since " + start.date() + "\n");
         for (String item : now.stock.keySet())
         {

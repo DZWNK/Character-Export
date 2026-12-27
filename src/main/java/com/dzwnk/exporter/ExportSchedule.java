@@ -55,7 +55,7 @@ final class ExportSchedule
 
     boolean due(long now)
     {
-        return frequency != null && frequency != ExportFrequency.MANUAL && now >= due;
+        return frequency != null && frequency.intervalMillis > 0 && now >= due;
     }
 
     void requested(long now)
@@ -66,6 +66,7 @@ final class ExportSchedule
 
     String summary()
     {
+        if (frequency == ExportFrequency.AUTOMATIC) return frequency.toString();
         String next = frequency == ExportFrequency.MANUAL ? "Manual only" : "Next " + TIME.format(Instant.ofEpochMilli(due));
         return last == 0 ? next : "Last run " + TIME.format(Instant.ofEpochMilli(last)) + " · " + next;
     }

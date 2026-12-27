@@ -41,6 +41,59 @@ public class PlannerTest
         return new Planner(s).report(tab, choice, "", 1);
     }
 
+    @Test public void customCostsAndToolsReserveStockWithoutCountingSharedItems()
+    {
+        bank("Teak logs", 21);
+        s.details.stores.put("Group", java.util.Map.of("Hammer", 99L));
+        CustomPlan plan = new CustomPlan("Houses\n3 Teak logs\n1 teak logs\nKeep Hammer\nQuest Bone Voyage\nLevel 71 Hunter");
+        assertTrue(plan.report(s, 6).contains("0 trips"));
+        bank("Hammer", 1);
+        s.rates.put("Hunter", 5000d);
+        String result = plan.report(s, 6);
+        assertTrue(result, result.contains("5 trips") && result.contains("need 3") && result.contains("Complete"));
+        assertTrue(result.contains("XP/day"));
+        assertThrows(IllegalArgumentException.class, () -> new CustomPlan("Name\n-3 Ore"));
+        assertThrows(IllegalArgumentException.class, () -> new CustomPlan("Name\nLevel 100 Hunter"));
+    }
+
+    @Test public void privateCopiesUseAnAllowlistAndFreshAliases()
+    {
+        PlanFiles files = new PlanFiles(new Gson(), Runnable::run);
+        bank("Private item", 2);
+        String first = files.preview(s, "Skills");
+        assertFalse(first.contains("Private item") || first.contains("Bone Voyage") || first.contains("world"));
+        assertNotEquals(first, files.preview(s, "Skills"));
+        assertTrue(files.preview(s, "Item totals").contains("Private item"));
+        assertNull(files.preview(s, "unknown"));
+        s.complete = false;
+        assertNull(files.preview(s, "Skills"));
+    }
+
+    @Test public void changesSeparateMovesFromGainsAndRejectIncompleteSnapshots()
+    {
+        bank("Sword", 1);
+        PlannerSnapshot next = new PlannerSnapshot();
+        next.complete = next.standard = true;
+        next.time = s.time.plusSeconds(60);
+        next.items.computeIfAbsent("Sword", k -> new PlannerSnapshot.Stock()).worn = 1;
+        next.items.computeIfAbsent("Coins", k -> new PlannerSnapshot.Stock()).bag = 20;
+        String report = next.details.changes(s, next);
+        assertTrue(report, report.contains("Coins +20") && report.contains("Bank 1 → Worn 1"));
+        assertFalse(report.contains("Sword +"));
+        next.complete = false;
+        assertFalse(next.details.changes(s, next).contains("Coins"));
+    }
+
+    @Test public void storageCheckFormatsAndToolsStaySeparate()
+    {
+        assertEquals(Long.valueOf(9), StorageChecks.parse("9 x Grimy ranarr weed").get("Grimy ranarr weed"));
+        assertEquals(Long.valueOf(3), StorageChecks.parse("Sapphires: 3").get("Sapphires"));
+        assertTrue(StorageChecks.parse("Nothing relevant").isEmpty());
+        s.details.tools(java.util.Map.of("rake", 1, "extrarakes", 2));
+        assertTrue(new Planner(s).report("Find items", null, "rake", 1).contains("Tool leprechaun 5"));
+        assertEquals(0, s.count("Rake"));
+    }
+
     @Test public void sharesWaterAndRespectsLocksAndUnfinishedPotions()
     {
         bank("Vial of water", 3);
@@ -169,6 +222,18 @@ public class PlannerTest
     private PlannerCache cache(String name, Set<String> sources, boolean history)
     {
         return new PlannerCache(directory.getRoot().toPath(), name, sources, history, new Gson());
+    }
+
+    @Test public void firstSessionWithoutAnOlderFileUsesFirstCompleteExport()
+    {
+        PlannerCache cache = cache("A", SOURCES, false);
+        bank("Gold ore", 23);
+        cache.accept(s);
+        cache.accept(partial());
+        PlannerSnapshot next = new PlannerSnapshot();
+        next.time = s.time.plusSeconds(60);
+        next.complete = next.standard = true;
+        assertTrue(cache.accept(next).sinceLogin.contains("Gold ore -23"));
     }
 
     @Test public void cacheRestartsWithoutHistoryAndPreservesCompletePlan()

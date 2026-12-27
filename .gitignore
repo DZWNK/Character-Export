@@ -9,6 +9,8 @@ out/
 .vscode/
 *.class
 
+examples/__pycache__/
+
 # OS
 .DS_Store
 Thumbs.db

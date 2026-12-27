@@ -1,5 +1,7 @@
 # WSL and Windows development
 
+See the [1.0.0 testing checklist](1.0.0-test-plan.md) for the full session.
+
 Run these commands from the checkout in WSL. The checkout needs JDK 11+, a populated Gradle wrapper and dependency cache, Python 3.9+ with jsonschema 4, WSL interop and Windows PowerShell. Windows needs java.exe and javaw.exe on PATH. The tested environment uses Linux JDK 11 and Windows JDK 17. The launcher uses the cached RuneLite dependency and prints its version.
 
 | Command | Purpose |
@@ -131,7 +133,7 @@ exercises the game event handlers, sidebar and single writer on a stub
 client. It uses a 1,000-row bank and simulated item lookups. Each phase
 warms up for 20 ticks then measures 100 ticks at a simulated interval of
 600 ms. Reopen alternates closing and opening, inventory and bank change
-one quantity each tick, signals changes Slayer points. The combined mode
+one quantity each tick, signals changes Slayer points. The automatic mode uses the default change-driven updates. The combined mode
 enables the nine additional datasets, overview and holdings. Legacy and
 holdings use the same stub settings with the additional switches off.
 The stub disables the rune pouch and has no live item, widget or network
@@ -142,9 +144,30 @@ Drain measures the additional wait for a writer barrier. CPU is mean
 calling-thread time when the JVM supports it. Writes and bytes are logical
 file replacements in the account folder, determined from file metadata.
 GC and peak sampled heap cover the entire test JVM, including the harness
-and earlier phases. The writer drains between samples. These samples exercise ordinary activity without requesting exports. Expect zero snapshot writes. See HoldingsIntegrationTest for explicit runs and blocked writes.
+and earlier phases. The writer drains between samples. In automatic mode each inventory
+and bank burst changes one container every tick. Expect 100 replacements
+per 100 ticks in each burst. Idle, unchanged reopen and unrelated signals
+produce zero. The three manual modes wait for explicit export steps.
+See HoldingsIntegrationTest for changes arriving during blocked writes.
 The numbers are not live frame times, disk traffic or memory retained by
 RuneLite. Profile matched real sessions separately with owner consent.
+
+## Existing reader playtest
+
+1. Use an isolated character folder, Auto and enabled original files.
+   Check the saved frequency first. Start with a ready login, open the bank
+   and check that bank.json appears after loading without a manual save.
+2. Equip and remove one item quickly. Wait for the next game tick and
+   file save. Reopen the final inventory and equipment files. Confirm the
+   last position, including when there are no further changes.
+3. Compare a placeholder and an actual single item in bank.json. Check that
+   the owned stack appears once and the layout row keeps its slot separately.
+4. Enable the API and overview and export with the bank open. After a gear
+   change, verify that the legacy files update, the planner becomes cached
+   and the capture ID stays fixed. Export again to renew the pair.
+5. Switch to Manual only for the planner test below. Confirm that changing
+   gear alone no longer changes the separate files. Restore the intended
+   frequency after testing.
 
 ## 1.0 planner playtest
 
@@ -160,3 +183,16 @@ Use the isolated developer client and a single character. Keep the watcher runni
 6. If testing history, enable Planner history in the isolated profile. Export twice on the same day and check for one daily sample. Supplies should request more samples. Turn history off and export again. Verify the history file remains unchanged.
 7. Note the Current time and item totals. Close the bank and export. Verify Cached, the original timestamp and unchanged combined counts. Equip or remove one item and export again. Verify the change under Latest items while the plan retains its original locations. Reopen and export to return to Current. An individual export leaves the planner timestamp unchanged. Hop and verify Cached before opening the bank again. Log out and verify that the active plan clears. Restart and sign into the same character to check restoration without a new export.
 8. Record any clipped text, slow searches, unexpected item variants or inaccurate recommendations. The file watcher checks published data. The sidebar still requires visual review.
+
+## Measure local storage
+
+Run `./gradlew --offline previewBenchmark` and then
+`python3 examples/footprint.py` from the plugin root. The benchmark uses
+fictional accounts and a 1,000-slot bank. Compare file replacements and
+logical bytes written during a workload separately from retained file sizes.
+The report also models the same bank document with two-space indentation.
+Only sources available to the fixture are represented. Sizes depend on names,
+item counts and loaded pages. For a private size summary, pass an account
+directory to footprint.py. It counts top-level regular JSON files only.
+It does not print their contents. Run `./dev readers` for the cross-language
+fixture suite and `./dev check` for the release checks.

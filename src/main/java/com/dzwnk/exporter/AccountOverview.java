@@ -157,6 +157,7 @@ final class AccountOverview
 
     void markUnpaired(String key)
     {
+        if (!observations.containsKey(key)) return;
         Map<String, Object> row = new LinkedHashMap<>(observations.getOrDefault(key, Map.of()));
         if (!"failed".equals(row.get("status")))
         {

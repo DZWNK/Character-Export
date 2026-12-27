@@ -27,7 +27,7 @@ dependencies {
 }
 
 group = 'com.dzwnk'
-version = '1.0.0-dev'
+version = '1.0.0'
 
 java {
     sourceCompatibility = JavaVersion.VERSION_11
@@ -94,6 +94,7 @@ tasks.withType(Test).configureEach {
     def sampleDir = layout.buildDirectory.dir('account-preview').get().asFile
     systemProperty 'characterExport.sampleDir', sampleDir.absolutePath
     outputs.dir(sampleDir)
+    outputs.dir(layout.buildDirectory.dir('legacy-preview'))
 }
 
 tasks.register('publicationSoak', JavaExec) {

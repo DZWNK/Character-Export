@@ -113,11 +113,12 @@ final class ExportSetup extends JPanel
     {
         body.removeAll();
         heading("Restore this profile?");
-        body.add(label("Manual exports", CREAM));
+        body.add(label("Auto · legacy files", CREAM));
         body.add(label("All 13 core files on", CREAM));
         body.add(label("API, overview, Slayer task,", MUTED));
         body.add(label("extras, history, debug off", MUTED));
         body.add(Box.createVerticalStrut(5));
+        body.add(label("Name and world visible", CREAM));
         body.add(label("Files and custom preset", CREAM));
         body.add(label("are kept. No undo.", CREAM));
         body.add(Box.createVerticalStrut(6));

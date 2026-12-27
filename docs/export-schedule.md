@@ -1,15 +1,39 @@
-# Why 0.8.0 uses snapshots
+# When Character Export 1.0 saves files
 
-A player planning the next quest may want a copy of their skills, equipment
-and bank together. They can open the bank, let it load and click **Export
-All Data** once. A reader can then use the saved files while the player
-continues playing. Moving an item or gaining XP leaves that copy alone.
+## Choose an export frequency
 
-The earlier preview could rewrite large inventories repeatedly during
-ordinary play. Version 0.8.0 makes the player choose when to take a snapshot.
-**Manual only** is the default, including on upgrade. Anyone who wants
-periodic copies can choose **Every hour**, **Every 3 hours** or **Every
-6 hours** under **Export frequency**.
+**Auto · legacy files** is the default for new profiles and upgrades
+without a saved frequency. The manual and scheduled choices in the 0.8
+and 0.9 previews still work. Check **Export frequency** when upgrading.
+
+| Mode | Automatic work | Full snapshot |
+| --- | --- | --- |
+| Auto · legacy files | Updates the original nine enabled files | Export All Data |
+| Manual only | No change updates or timer | Export All Data |
+| Every 1, 3 or 6 hours | Full runs on the selected interval | Timer or Export All Data |
+
+### How Auto works
+
+* On a ready login, read available character, quest, diary and combat data.
+  Stat changes refresh character data. Game variable changes queue progress
+  checks. Browse the journal and collection log to capture visible details.
+* Inventory, equipment, bank and seed vault changes are queued for disk
+  on the next eligible game tick (normally about 0.6 seconds per tick).
+  Multiple changes to one container within a tick produce one final reading.
+  Changed collection pages are also ready on the next tick.
+  Open the bank and let it load past the PIN. A confirmed empty bank needs
+  three ticks when no container is available. Load the vault to observe it.
+* Character, quest, diary and combat checks share a five-tick minimum
+  interval (about three seconds). A pending change gets checked when the
+  interval ends even if there are no further events. Manual saves bypass it.
+  A normal logout, disconnect or hop also drains already observed item changes.
+  A crash or abrupt shutdown can lose unsaved changes. A final progress change
+  may still be waiting when you log out. Export before leaving when it matters.
+* The writer skips unchanged file content. Separate files can represent
+  different moments during a transfer. A reader's polling interval adds delay.
+* The optional overview tracks these publications. A new item event can
+  mark a previous plan cached. Refresh the planner, API pair and history
+  with **Export All Data**. Auto never starts a recurring full export.
 
 ## What counts as a run
 
@@ -32,8 +56,9 @@ periodic copies can choose **Every hour**, **Every 3 hours** or **Every
 
 ## What a reader can trust
 
-The same schedule covers legacy files, the optional holdings pair, the
-account overview and the nine extra sources. Each switch still applies.
+Full exports include enabled legacy files, the optional holdings pair,
+the account overview and other enabled sources. Individual file requests
+and Auto updates leave the holdings pair intact.
 The local holdings API consists of files. It opens no port and sends no data.
 
 Some sources require earlier observations. Browsed collection pages,
@@ -62,8 +87,10 @@ still needs independent review. No interval guarantees approval.
 
 ## Quick verification
 
-1. With Manual only selected, compare file times before and after login,
-   opening the bank and moving an item. Expect no new snapshot.
+1. In Auto, change gear twice quickly and stop. Check that
+   inventory and equipment settle on the last change. Verify the holdings
+   pair stays unchanged. Switch to Manual only, change gear, wait and
+   verify the files stay still.
 2. Click Export All Data with the bank loaded. Check the sidebar and files.
    Close the bank, change equipment and confirm the saved copy stays still.
    Export again and check that the bank is cached and equipment is current.

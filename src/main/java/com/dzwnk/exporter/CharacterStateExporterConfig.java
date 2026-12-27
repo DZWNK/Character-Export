@@ -36,12 +36,12 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportFrequency",
         name = "Export frequency",
-        description = "Choose manual exports or a 1, 3 or 6 hour interval. Export All Data restarts the timer.",
+        description = "Auto updates the original nine files on changes. Use Export All Data for the planner and other files. Manual and hourly modes turn off change updates.",
         position = 0
     )
     default ExportFrequency exportFrequency()
     {
-        return ExportFrequency.MANUAL;
+        return ExportFrequency.AUTOMATIC;
     }
 
     @ConfigItem(
@@ -296,7 +296,7 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportStorageSignals",
         name = "Storage signals",
-        description = "Save tool leprechaun, essence pouch and item charge readings separately from owned item totals.",
+        description = "Save raw storage flags. Include extra boxes, tools and sacks in Find items during a full capture.",
         position = 2,
         section = EXTRAS
     )
@@ -378,12 +378,24 @@ public interface CharacterStateExporterConfig extends Config
     }
 
     @ConfigSection(
-        name = "Troubleshooting",
+        name = "Privacy & diagnostics",
         description = "Enable diagnostic files when investigating export problems.",
         position = 40,
         closedByDefault = false
     )
     String TROUBLESHOOTING = "troubleshooting";
+
+    @ConfigItem(
+        keyName = "maskIdentity",
+        name = "Mask name and world",
+        description = "Use a login alias and world 0 in new character exports. Also mask the Slayer file header. Folder names, logs and older files remain private.",
+        position = 1,
+        section = TROUBLESHOOTING
+    )
+    default boolean maskIdentity()
+    {
+        return false;
+    }
 
     @ConfigItem(
         keyName = "debugLogging",

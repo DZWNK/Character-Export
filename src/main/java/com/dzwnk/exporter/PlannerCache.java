@@ -21,6 +21,7 @@ final class PlannerCache
     private final boolean history;
     private final Gson gson;
     private PlannerSnapshot last;
+    private PlannerSnapshot baseline;
 
     PlannerCache(Path directory, String player, Set<String> enabled, boolean history, Gson gson)
     {
@@ -40,6 +41,9 @@ final class PlannerCache
     {
         if (!available() || !observed.standard) return observed;
         if (!observed.complete) return last == null ? observed : last;
+        observed.changes = observed.details.changes(last, observed);
+        if (baseline == null) baseline = observed;
+        else observed.sinceLogin = observed.details.changes(baseline, observed);
         last = observed;
         if (history) PlannerHistory.update(directory, observed, gson);
         try
@@ -107,7 +111,9 @@ final class PlannerCache
                 s.vault.clear();
                 s.vaultObserved = false;
             }
+            if (!enabled.contains("collection_log")) s.collection = null;
             if (history) PlannerHistory.restore(directory, s, gson);
+            baseline = s;
             last = s;
             return s;
         }

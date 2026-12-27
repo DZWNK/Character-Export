@@ -5,6 +5,12 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import javax.swing.JButton;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JComboBox;
@@ -42,6 +48,17 @@ final class PlannerPanel extends JPanel
     private boolean current;
     private boolean failed;
     private boolean updating;
+    private final JButton action = createCenteredButton("Edit");
+    private final JButton secondary = createCenteredButton("Cancel");
+    private final JLabel message = label("", PARCHMENT);
+    private Path folder;
+    private long revision;
+    private boolean editing, saving, removing, ready;
+    private String preview;
+    private Map<String, String> recipes = new TreeMap<>();
+    PlanFiles files;
+    Consumer<String> clipboard;
+    Supplier<String> health = () -> "No export status yet.";
 
     PlannerPanel()
     {
@@ -64,6 +81,13 @@ final class PlannerPanel extends JPanel
         control(units, 20, "Batch size");
         control(runs, 26, "Number of trips or bars");
         control(filter, 27, "Search by name");
+        control(action, 26, "Plan action");
+        control(secondary, 26, "Secondary action");
+        control(message, 24, "Feedback");
+        action.setActionCommand(null);
+        secondary.setActionCommand(null);
+        action.addActionListener(e -> act());
+        secondary.addActionListener(e -> cancelOrRemove());
         output.setEditable(false);
         output.setBackground(new Color(37, 32, 28));
         output.setMargin(new java.awt.Insets(9, 10, 10, 10));
@@ -75,7 +99,13 @@ final class PlannerPanel extends JPanel
         scroll.getVerticalScrollBar().setUnitIncrement(24);
         add(scroll, BorderLayout.CENTER);
         view.addActionListener(e -> options());
-        choice.addActionListener(e -> render());
+        choice.addActionListener(e ->
+        {
+            if (updating) return;
+            removing = false;
+            message.setVisible(false);
+            render();
+        });
         runs.addChangeListener(e -> render());
         filter.setToolTipText("Filter results by name");
         filter.getDocument().addDocumentListener(new DocumentListener()
@@ -99,6 +129,8 @@ final class PlannerPanel extends JPanel
     private void options()
     {
         updating = true;
+        removing = false;
+        message.setVisible(false);
         choice.removeAllItems();
         String[] choices;
         switch ((String) view.getSelectedItem())
@@ -106,7 +138,14 @@ final class PlannerPanel extends JPanel
             case "Next steps": choices = Planner.GOALS; break;
             case "Activities": choices = Planner.TRIPS; break;
             case "Quest prep": choices = Planner.QUESTS; break;
+            case "Changes": choices = new String[]{"Last export", "Session start"}; break;
             case "Gear": choices = Planner.BONUSES; break;
+            case "Private copy": choices = PlanFiles.COPIES; break;
+            case "My plans":
+                var names = new java.util.ArrayList<>(recipes.keySet());
+                names.add("New plan…");
+                choices = names.toArray(new String[0]);
+                break;
             default: choices = new String[0];
         }
         for (String value : choices) choice.addItem(value);
@@ -122,12 +161,14 @@ final class PlannerPanel extends JPanel
         {
             planner = null;
             plan = null;
+            preview = null;
+            if ("Private copy".equals(view.getSelectedItem())) action.setEnabled(false);
             latest = null;
             failed = false;
             current = false;
             updateStamp();
             filter.setText("");
-            output.setText("");
+            if (!editing) output.setText("");
             render();
         });
     }
@@ -203,18 +244,161 @@ final class PlannerPanel extends JPanel
         if (out.length() == start) out.append("Empty");
     }
 
+    void refreshHealth()
+    {
+        if (isVisible() && "File health".equals(view.getSelectedItem()) && output.getVisibleRect().y == 0) render();
+    }
+
+    void account(Path directory)
+    {
+        long ticket = ++revision;
+        folder = directory;
+        recipes = new TreeMap<>();
+        ready = saving = false;
+        editor(false);
+        options();
+        if (directory == null || files == null) return;
+        files.read(directory, data ->
+        {
+            if (ticket != revision || data == null) return;
+            recipes = data;
+            ready = true;
+            if ("My plans".equals(view.getSelectedItem())) options();
+        });
+    }
+
+    private void feedback(String value)
+    {
+        message.setText(value);
+        message.setToolTipText(value);
+        message.setVisible(true);
+    }
+
+    private void editor(boolean open)
+    {
+        editing = open;
+        view.setEnabled(!open && !saving);
+        choice.setEnabled(!open && !saving);
+        output.setEditable(open);
+        output.setForeground(CREAM);
+        output.setCaretColor(CREAM);
+        message.setVisible(false);
+        if (open)
+        {
+            action.setText("Save plan");
+            secondary.setText("Cancel");
+            secondary.setVisible(true);
+            runs.setVisible(false);
+            units.setVisible(false);
+            output.setText(recipes.getOrDefault((String) choice.getSelectedItem(), CustomPlan.EXAMPLE));
+            output.setCaretPosition(0);
+            output.requestFocusInWindow();
+        }
+    }
+
+    private void act()
+    {
+        if (saving) return;
+        if ("File health".equals(view.getSelectedItem())) { render(); return; }
+        if ("Private copy".equals(view.getSelectedItem()))
+        {
+            if (preview == null || clipboard == null) return;
+            try { clipboard.accept(preview); feedback("Copied locally"); }
+            catch (RuntimeException ex) { feedback("Clipboard unavailable"); }
+            return;
+        }
+        if (!ready) return;
+        removing = false;
+        if (!editing) { editor(true); return; }
+        try
+        {
+            String draft = output.getText().strip();
+            CustomPlan parsed = new CustomPlan(draft);
+            String prior = (String) choice.getSelectedItem();
+            if (!parsed.title.equals(prior) && recipes.containsKey(parsed.title))
+            {
+                feedback("Name already used");
+                return;
+            }
+            Map<String, String> next = new TreeMap<>(recipes);
+            next.remove(prior);
+            next.put(parsed.title, draft);
+            save(next, parsed.title);
+        }
+        catch (IllegalArgumentException ex) { feedback(ex.getMessage()); }
+    }
+
+    private void cancelOrRemove()
+    {
+        if (editing) { editor(false); render(); return; }
+        if (!removing) { removing = true; secondary.setText("Confirm delete"); return; }
+        Map<String, String> next = new TreeMap<>(recipes);
+        next.remove((String) choice.getSelectedItem());
+        save(next, null);
+    }
+
+    private void save(Map<String, String> next, String name)
+    {
+        if (next.size() > 32) { feedback("32 plans maximum"); return; }
+        long ticket = revision;
+        saving = true;
+        action.setEnabled(false);
+        secondary.setEnabled(false);
+        view.setEnabled(false);
+        choice.setEnabled(false);
+        output.setEditable(false);
+        files.save(folder, next, ok ->
+        {
+            if (ticket != revision) return;
+            saving = false;
+            action.setEnabled(true);
+            secondary.setEnabled(true);
+            if (ok)
+            {
+                recipes = next;
+                editor(false);
+                options();
+                if (name != null) choice.setSelectedItem(name);
+                feedback(name == null ? "Deleted" : "Saved locally");
+            }
+            else
+            {
+                output.setEditable(editing);
+                view.setEnabled(!editing);
+                choice.setEnabled(!editing);
+                feedback("Save failed · retry");
+            }
+        });
+    }
+
     void render()
     {
-        if (updating || !isVisible()) return;
+        if (updating || !isVisible() || editing) return;
         String tab = (String) view.getSelectedItem();
         String selection = (String) choice.getSelectedItem();
-        runs.setVisible(tab.equals("Activities"));
+        boolean custom = tab.equals("My plans");
+        boolean copy = tab.equals("Private copy");
+        boolean existing = recipes.containsKey(selection == null ? "" : selection);
+        action.setVisible(custom || copy || tab.equals("File health"));
+        action.setText(tab.equals("File health") ? "Refresh status" : copy ? "Copy preview" : existing ? "Edit plan" : "Create plan");
+        action.setEnabled(!saving && (tab.equals("File health") || copy || ready));
+        secondary.setVisible(custom && existing);
+        secondary.setEnabled(!saving);
+        secondary.setText(removing ? "Confirm delete" : "Delete plan");
+        runs.setVisible(tab.equals("Activities") || custom && existing);
         boolean search = tab.equals("Find items") || tab.equals("Diaries") || "Quest log".equals(selection)
             || "Diary cape".equals(selection);
         filter.setVisible(search);
         units.setVisible(search || runs.isVisible());
         units.setText(search ? "Filter by name" : "Gold smelting".equals(selection) ? "Bars to smelt" : "Trips to pack");
-        String report = tab.equals("Latest items") ? latestItems() : planner == null
+        preview = copy && files != null && selection != null ? files.preview(plan, selection) : null;
+        if (copy) action.setEnabled(preview != null);
+        String report = tab.equals("File health") ? health.get()
+            : copy ? preview == null ? "No complete data for this selection. Enable the source and export with the bank open."
+                : "# Review before copying\nOnly the JSON below is copied. No name, location or world. Rare items or stats may identify you.\n\n" + preview
+            : custom ? !ready ? "Log in to load your plans. If unavailable, check custom_plans.json."
+                : !existing ? CustomPlan.GUIDE : new CustomPlan(recipes.get(selection)).report(plan, (int) runs.getValue())
+            : tab.equals("Latest items") ? latestItems() : planner == null
             ? "# Get started\nEnable Local holdings API in settings. Include bank, inventory and equipment.\n\nOpen the bank and click Export All Data. Include Character, Quests and Diaries for goal tracking."
             : planner.report(tab, selection, filter.getText(), (int) runs.getValue());
         if (failed) report = "# Item export failed\nCheck folder access and retry. Showing earlier data where available.\n\n" + report;

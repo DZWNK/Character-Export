@@ -18,14 +18,25 @@ def read_capture(directory, attempts=5):
             data = json.loads((directory / "holdings.json").read_text(encoding="utf-8"))
         except (FileNotFoundError, PermissionError, json.JSONDecodeError):
             continue
+        if not isinstance(manifest, dict) or not isinstance(data, dict):
+            raise ValueError("Invalid holdings documents")
+        if manifest.get("file") != "holdings.json" or "file" in data:
+            raise ValueError("Wrong document type")
         if any(type(doc["schema_version"]) is not int or doc["schema_version"] != 1
                for doc in (manifest, data)):
             raise ValueError("Unsupported holdings schema")
         if all(isinstance(data.get(key), str) and data[key] and manifest.get(key) == data[key]
                for key in ("login_id", "capture_id")):
-            if any(manifest["datasets"][name]["status"] != data["datasets"][name]["status"]
-                   for name in CONTAINERS):
-                raise ValueError("Inconsistent source status")
+            for key in ("captured_at", "plugin_version"):
+                if not isinstance(data.get(key), str) or not data[key] or manifest.get(key) != data[key]:
+                    raise ValueError("Inconsistent snapshot header")
+            for name in CONTAINERS:
+                entry, section = manifest["datasets"][name], data["datasets"][name]
+                if "items" in entry or entry["status"] != section["status"]:
+                    raise ValueError("Inconsistent source status")
+                if section["status"] == "observed" and (entry.get("last_observed") != data["captured_at"]
+                        or section.get("last_observed") != data["captured_at"]):
+                    raise ValueError("Inconsistent observation time")
             return data
     raise RuntimeError("No matching snapshot. Check the folder, enable Local holdings API and Export All Data.")
 

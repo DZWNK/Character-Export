@@ -22,6 +22,11 @@ def commands(portable):
                         "examples/holdings.cpp", "-o", OUTPUT / "read-cpp"], cwd=ROOT, check=True)
         subprocess.run(["cargo", "build", "--offline", "--manifest-path", "examples/rust/Cargo.toml",
                         "--target-dir", OUTPUT], cwd=ROOT, check=True)
+        subprocess.run(["g++", "-std=c++17", "examples/test_watch.cpp", "-o", OUTPUT / "watch-cpp"],
+                       cwd=ROOT, check=True)
+        subprocess.run([OUTPUT / "watch-cpp"], cwd=ROOT, check=True)
+        subprocess.run(["cargo", "test", "--offline", "--lib", "--manifest-path", "examples/rust/Cargo.toml",
+                        "--target-dir", OUTPUT], cwd=ROOT, check=True)
         readers["C++"] = [OUTPUT / "read-cpp"]
         readers["Rust"] = [OUTPUT / "debug/read-holdings"]
     return readers
@@ -34,7 +39,7 @@ def cases():
     yield "placeholder", pair, "1 7"
     future = copy.deepcopy(pair)
     for document in future:
-        document["plugin_version"] = "1.0.0-dev"
+        document["plugin_version"] = "1.0.0"
         document["future_optional_field"] = 1
         document["datasets"]["inventory"]["future_optional_field"] = True
     yield "additive fields", future, "1 7"
@@ -46,6 +51,11 @@ def cases():
     inventory.append(dict(inventory[0], slot=1, quantity=2147483647, owned_quantity=2147483647))
     yield "wide sum", (manifest, data), "1 2147483654"
     for label, path, value in (
+        ("wrong file", (0, "file"), "bank.json"),
+        ("different plugin builds", (0, "plugin_version"), "other"),
+        ("mismatched time", (1, "captured_at"), "2026-01-02T00:00:00Z"),
+        ("stale observation", (1, "datasets", "bank", "last_observed"), "2025-01-01T00:00:00Z"),
+        ("stale index time", (0, "datasets", "equipment", "last_observed"), "2025-01-01T00:00:00Z"),
         ("wrong login", (0, "login_id"), "other"),
         ("wrong capture", (1, "capture_id"), "other"),
         ("new manifest", (0, "schema_version"), 2),
@@ -83,6 +93,7 @@ def check(readers, label, path, expected):
 
 
 def main():
+    subprocess.run(["node", "examples/test_watch.js"], cwd=ROOT, check=True)
     readers = commands("--portable" in sys.argv)
     check(readers, "cached bank", FIXTURES / "Pebble", None)
     count = 1

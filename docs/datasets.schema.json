@@ -243,6 +243,12 @@
         "login_id": {"type": "string", "format": "uuid"},
         "exported_at": {"type": "string", "format": "date-time"},
         "kind": {"const": "bank"},
+        "placeholders": {"type": "array", "items": {
+          "allOf": [{"$ref": "#/$defs/item"}, {
+            "type": "object", "required": ["placeholder"],
+            "properties": {"placeholder": {"const": true}, "owned_quantity": {"const": 0}}
+          }]
+        }},
         "ownership": {"const": "personal"},
         "items": {"type": "array", "items": {"$ref": "#/$defs/item"}},
         "item_count": {"type": "integer", "minimum": 0}

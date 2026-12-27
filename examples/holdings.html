@@ -41,6 +41,7 @@ td small{display:block}
 #tools{margin:32px 0 12px}
 #list{max-height:440px;overflow:auto}
 thead{position:sticky;top:0;background:#f5f3eb}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer}details{margin-top:18px}
 footer{margin-top:26px}
 @media(max-width:690px){#cards{grid-template-columns:1fr;gap:8px}article{padding:12px 16px}article strong{font-size:24px;margin:4px 0}td,th{padding:8px 4px;font-size:13px}td small{font-size:12px}td:nth-child(3),th:nth-child(3){display:none}.slot{display:block}input{width:100%}main{padding-top:14px}}
 </style>
@@ -65,6 +66,13 @@ footer{margin-top:26px}
 <div id="list"><table>
 <thead><tr><th>Item</th><th>Location</th><th>Slot</th><th>Owned</th></tr></thead>
 <tbody id="rows"></tbody></table></div>
+<details><summary>Developer examples</summary>
+<p id="coverage"></p>
+<label>Read the complete Juniper fixture from the repository root
+<select id="language"><option>Python</option><option>JavaScript</option><option>C++</option><option>Rust</option></select></label>
+<pre id="snippet"></pre>
+<small>These snippets use the example libraries. The viewer checks one file. The readers also require a matching manifest.</small>
+</details>
 <footer>Files stay in this tab. Nothing is uploaded or saved. Only bank, inventory and equipment are included. Reopen the file to see later changes.</footer>
 </main>
 <script>
@@ -94,6 +102,14 @@ function sample(status) {
     equipment:seen([row(3,90003,'Rune sword',1)])
   }};
 }
+const snippets = {
+  Python: 'from examples.character_export import Character\nprint(Character("Juniper", "examples/fixtures").snapshot()[1][42])',
+  JavaScript: 'const api = require("./examples/holdings.js");\nconsole.log(api.totals("examples/fixtures/Juniper").get(42));',
+  'C++': 'auto data = character_export::snapshot("examples/fixtures/Juniper");\nstd::cout << data.counts.at(42);',
+  Rust: 'let dir = std::path::Path::new("examples/fixtures/Juniper");\nprintln!("{}", read_holdings::snapshot(dir).unwrap().counts[&42]);'
+};
+$('language').onchange = () => { $('snippet').textContent = snippets[$('language').value] + '\n\nExpected output   7'; };
+$('language').onchange();
 let entries = [];
 function renderRows() {
   const query = $('search').value.trim().toLowerCase();
@@ -131,6 +147,8 @@ function render(data,source) {
     const available = ['observed','cached'].includes(status);
     if (available && (!Array.isArray(items) || !Number.isFinite(Date.parse(last_observed))))
       throw Error('Missing items or observation time for ' + label + '.');
+    if (status === 'observed' && last_observed !== data.captured_at)
+      throw Error('Inconsistent observation time for ' + label + '.');
     if (status !== 'observed') gaps.push(label + ' is ' + status);
     const card = element('article',''), title = element('div','');
     title.className = 'bar';
@@ -139,7 +157,7 @@ function render(data,source) {
     if (status !== 'observed') card.className = 'partial';
     const ids = new Set(), slots = new Set();
     for (const item of available ? items : []) {
-      if (!Number.isSafeInteger(item.id) || !Number.isSafeInteger(item.raw_id) || item.raw_id < 1 || !Number.isSafeInteger(item.quantity) || item.quantity < 1 ||
+      if (!Number.isSafeInteger(item.id) || item.id < 1 || !Number.isSafeInteger(item.raw_id) || item.raw_id < 1 || !Number.isSafeInteger(item.quantity) || item.quantity < 1 ||
           !Number.isSafeInteger(item.slot) || item.slot < 0 || slots.has(item.slot) ||
           ('placeholder' in item && typeof item.placeholder !== 'boolean') || typeof item.name !== 'string' ||
           item.owned_quantity !== (item.placeholder ? 0 : item.quantity))
@@ -157,8 +175,10 @@ function render(data,source) {
   $('cards').replaceChildren(cards);
   $('source').textContent = source + ' · Captured ' + date(data.captured_at);
   $('summary').className = gaps.length ? 'partial' : '';
-  $('summary').textContent = gaps.length ? 'Combined count unavailable. ' + gaps.join('. ') + '. Check settings and sync with the bank open.' :
+  $('summary').textContent = gaps.length ? 'Combined count unavailable. ' + gaps.join('. ') + '. Check settings and click Export All Data with the bank open.' :
     fmt(owned.size) + ' distinct owned IDs across all three containers. Shared IDs count once. Placeholders contribute zero.';
+  $('coverage').textContent = gaps.length ? 'Readers withhold totals because ' + gaps.join(', ') + '.' :
+    'All three sources in this view were observed together. Check the manifest before using totals.';
   entries = next;
   $('search').value = '';
   renderRows();

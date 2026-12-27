@@ -149,6 +149,7 @@ class CharacterStateExporterPanel extends PluginPanel
     private ExportSetup setup;
     private final JLabel accountLabel = label("Not logged in", MUTED);
     private final JLabel scheduleLabel = label("Manual only", MUTED);
+    private final JLabel manualHint = label("Use Export All Data to refresh", PARCHMENT);
     private final JLabel summary = label("Log in to export", MUTED);
     private final JLabel extrasLabel = label("", MUTED);
     private final JLabel storageHint = label("Previous = older file", MUTED);
@@ -181,6 +182,8 @@ class CharacterStateExporterPanel extends PluginPanel
     {
         super(false);
         this.clipboard = clipboard;
+        planner.clipboard = clipboard;
+        planner.health = this::healthReport;
         setLayout(new BorderLayout(0, 6));
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
@@ -228,6 +231,9 @@ class CharacterStateExporterPanel extends PluginPanel
         });
         header.add(navigate);
         exports.add(scheduleLabel);
+        manualHint.setVisible(false);
+        manualHint.setToolTipText("Manual mode waits for you. Choose Auto in Export frequency for legacy file updates.");
+        exports.add(manualHint);
         exports.add(summary);
         summary.setToolTipText("Expand Character & Progress and Items & Storage for individual results.");
         holdingsLabel.setToolTipText("The item snapshot combines your enabled bank, inventory and worn gear in holdings.json.");
@@ -440,7 +446,9 @@ class CharacterStateExporterPanel extends PluginPanel
             accountLabel.setToolTipText(outputDir == null ? null : outputDir.toString());
             exportButton.setEnabled(outputDir != null);
             scheduleLabel.setVisible(false);
+            manualHint.setVisible(false);
             holdingsLabel.setVisible(false);
+            planner.account(outputDir);
             resetRows(outputDir);
             refreshFileDropdown();
             if (setup != null) setup.accountChanged(outputDir != null && fileDropdown.getItemCount() == 0);
@@ -450,6 +458,26 @@ class CharacterStateExporterPanel extends PluginPanel
     void clearAccount()
     {
         setAccount("Not logged in", null);
+    }
+
+    private String healthReport()
+    {
+        if (currentOutputDir == null) return "Log in to check this character.";
+        StringBuilder report = new StringBuilder("# Last results\n").append(scheduleLabel.getText()).append("\n");
+        for (var entry : statusRows.entrySet())
+        {
+            StatusRow row = entry.getValue();
+            report.append("\n# ").append(row.name.getText()).append(" · ").append(row.value.getText()).append('\n');
+            String hint = row.value.getToolTipText();
+            if (hint != null) report.append(hint).append('\n');
+            report.append(datasetFiles.get(entry.getKey())).append('\n');
+        }
+        if (displayedExtras != null)
+            for (OptionalDataset dataset : OptionalDataset.ALL)
+                if (displayedExtras.containsKey(dataset.key))
+                    report.append("\n# ").append(dataset.key.replace('_', ' ')).append('\n')
+                        .append(displayedExtras.get(dataset.key)).append(" · ").append(dataset.hint).append('\n');
+        return report.append("\nSaved times describe local files. A reader may still need to refresh.").toString();
     }
 
     private void resetRows(Path dir)
@@ -518,6 +546,7 @@ class CharacterStateExporterPanel extends PluginPanel
         SwingUtilities.invokeLater(() ->
         {
             scheduleLabel.setVisible(text != null);
+            manualHint.setVisible("Manual only".equals(text) && fileDropdown.getItemCount() > 0);
             scheduleLabel.setText(text == null ? "" : text);
             if (text == null)
             {
@@ -550,6 +579,7 @@ class CharacterStateExporterPanel extends PluginPanel
     {
         if (statuses.equals(displayedExtras)) return;
         displayedExtras = statuses;
+        planner.refreshHealth();
         extrasLabel.setVisible(!statuses.isEmpty());
         extraRows.removeAll();
         extraRows.add(extrasLabel);
@@ -649,6 +679,7 @@ class CharacterStateExporterPanel extends PluginPanel
         health.setForeground(failed > 0 ? FAILURE : enabled > 0 && checked == enabled ? SUCCESS : PARCHMENT);
         health.setToolTipText(attention.length() == 0 ? "Last results this login. Optional files are separate." :
             "<html>Last core results this login" + attention + "<br>Hover over each row for help.</html>");
+        planner.refreshHealth();
         scheduleLabel.setToolTipText(enabled == 0 ? "No core exports enabled." :
             "<html>" + checked + " of " + enabled + " enabled core files saved or checked.<br>"
             + "Includes Character &amp; Progress and Items &amp; Storage.<br>"

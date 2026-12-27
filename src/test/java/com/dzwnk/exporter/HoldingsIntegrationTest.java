@@ -51,6 +51,8 @@ import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.StatChanged;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarbitID;
@@ -81,6 +83,8 @@ public class HoldingsIntegrationTest
     private boolean optedIn;
     private boolean history;
     private CharacterStateExporterPanel sidebar;
+    private boolean distinctItems;
+    private boolean mask;
     private boolean bankEnabled = true;
     private int reads;
     private int xp;
@@ -107,7 +111,7 @@ public class HoldingsIntegrationTest
         @Override
         List<Map<String, Object>> containerRows(ContainerKind kind, Item[] raw)
         {
-            return containerRows(kind, raw, id -> id == 102, id -> id == 102 ? 101 : id, id -> "Test sword");
+            return containerRows(kind, raw, id -> id == 102, id -> id == 102 ? 101 : id, id -> distinctItems ? "Sample " + id : "Test sword");
         }
     };
 
@@ -162,6 +166,7 @@ public class HoldingsIntegrationTest
                 case "getWidget":
                     switch ((int) args[0])
                     {
+                        case InterfaceID.Objectbox.TEXT: return null;
                         case InterfaceID.Bankmain.ITEMS: return bank;
                         case InterfaceID.Bankmain.OCCUPIEDSLOTS: return used;
                         case InterfaceID.Bankmain.CAPACITY: return maximum;
@@ -173,6 +178,7 @@ public class HoldingsIntegrationTest
         }));
         set("config", new CharacterStateExporterConfig()
         {
+            @Override public boolean maskIdentity() { return mask; }
             @Override public ExportFrequency exportFrequency() { return frequency; }
             @Override public boolean exportUnlocks() { return unlocksEnabled; }
             @Override public boolean exportStorageSignals() { return storageSignalsEnabled; }
@@ -194,7 +200,7 @@ public class HoldingsIntegrationTest
         set("writer", writer);
         set("writesEnabled", true);
         set("gson", gson);
-        set("prettyGson", gson);
+        set("exportGson", gson);
         CharacterStateExporterPanel[] panel = new CharacterStateExporterPanel[1];
         SwingUtilities.invokeAndWait(() -> panel[0] = new CharacterStateExporterPanel(() -> {}));
         sidebar = panel[0];
@@ -1006,7 +1012,12 @@ public class HoldingsIntegrationTest
         items.put(InventoryID.BANK, new Item[]{new Item(101, 4), new Item(102, 1)});
         JsonObject data = exportNow().getAsJsonObject("datasets");
         assertEquals(3, reads);
-        for (String key : List.of("bank", "inventory", "equipment"))
+        JsonObject bank = saved("bank.json");
+        assertEquals(1, bank.get("item_count").getAsInt());
+        assertEquals(1, bank.getAsJsonArray("items").size());
+        assertEquals(data.getAsJsonObject("bank").getAsJsonArray("items").get(0), bank.getAsJsonArray("items").get(0));
+        assertEquals(data.getAsJsonObject("bank").getAsJsonArray("items").get(1), bank.getAsJsonArray("placeholders").get(0));
+        for (String key : List.of("inventory", "equipment"))
         {
             assertEquals(saved(key + ".json").get("items"), data.getAsJsonObject(key).get("items"));
         }
@@ -1267,8 +1278,10 @@ public class HoldingsIntegrationTest
         assertEquals(unlocks, saved("unlocks.json"));
     }
 
-    void previewSettings(boolean combined, boolean extras) throws Exception
+    void previewSettings(boolean combined, boolean extras, boolean automatic) throws Exception
     {
+        distinctItems = true;
+        frequency = automatic ? ExportFrequency.AUTOMATIC : ExportFrequency.MANUAL;
         profileEnabled = farmingEnabled = exchangeEnabled = storageSignalsEnabled = unlocksEnabled = extras;
         bossesEnabled = rewardsEnabled = houseEnabled = kingdomEnabled = showOverview = extras;
         optedIn = combined;
@@ -1289,7 +1302,7 @@ public class HoldingsIntegrationTest
         switch (action)
         {
             case "inventory":
-                update(InventoryID.INV, new Item(882, i + 1));
+                itemEvent(InventoryID.INV, new Item(882, i + 1));
                 break;
             case "repeatExport":
                 plugin.requestExport();
@@ -1299,7 +1312,7 @@ public class HoldingsIntegrationTest
                 if (action.equals("bankExport")) plugin.requestExport();
                 Item[] bank = items.get(InventoryID.BANK).clone();
                 bank[0] = new Item(1, i + 1);
-                update(InventoryID.BANK, bank);
+                itemEvent(InventoryID.BANK, bank);
                 break;
             case "reopen":
                 bankOpen = i % 2 != 0;
@@ -1324,7 +1337,7 @@ public class HoldingsIntegrationTest
     @Test
     public void allOptionsStayIdleAndRetainTheLastBurst() throws Exception
     {
-        previewSettings(true, true);
+        previewSettings(true, true, false);
         JsonObject index = saved(AccountOverview.FILE);
         int before = reads;
         for (int i = 0; i < 100; i++) previewStep("idle", i);
@@ -1369,14 +1382,309 @@ public class HoldingsIntegrationTest
             .findFirst().orElseThrow(() -> new AssertionError("No source summary"));
     }
 
-    @Test
-    public void manualDefaultDoesNotExportOnLoginChangesOrLogout() throws Exception
+    private void itemEvent(int id, Item... next)
     {
-        assertEquals(ExportFrequency.MANUAL, new CharacterStateExporterConfig() {}.exportFrequency());
+        update(id, next);
+        plugin.onItemContainerChanged(new ItemContainerChanged(id, sources.get(id)));
+    }
+
+    private void xpEvent(int value)
+    {
+        stat(value);
+        plugin.onStatChanged(new StatChanged(net.runelite.api.Skill.ATTACK, value, 1, 1));
+    }
+
+    private int quantity(String file) throws Exception
+    {
+        return saved(file).getAsJsonArray("items").get(0).getAsJsonObject().get("quantity").getAsInt();
+    }
+
+    @Test
+    public void originalFilesFollowEventsWithoutRunningPlanner() throws Exception
+    {
+        frequency = new CharacterStateExporterConfig() {}.exportFrequency();
+        assertEquals(ExportFrequency.AUTOMATIC, frequency);
+        optedIn = showOverview = history = profileEnabled = true;
+        assertNull(tick());
+        assertEquals(0, savedXp());
+        JsonObject oldQuests = saved("quests.json");
+        assertNotNull(saved("diaries.json"));
+        assertNotNull(saved("combat_achievements.json"));
+        assertFalse(folder.getRoot().toPath().resolve("bank.json").toFile().exists());
+        bankOpen = true;
+        update(InventoryID.BANK, new Item(101, 20));
+        xpEvent(1);
+        questState = 2;
+        changed(VarbitID.IRONMAN, -1);
+        itemEvent(InventoryID.INV, new Item(101, 3));
+        now += 600;
+        tick();
+        assertFalse(row("inventory").get("pending").getAsBoolean());
+        assertEquals(3, quantity("inventory.json"));
+        assertEquals(20, quantity("bank.json"));
+        xpEvent(99);
+        itemEvent(InventoryID.INV);
+        itemEvent(InventoryID.WORN, new Item(101, 3));
+        bankOpen = false;
+        now += 600;
+        tick();
+        assertEquals(0, saved("inventory.json").getAsJsonArray("items").size());
+        assertEquals(3, quantity("equipment.json"));
+        for (int i = 3; i <= 4; i++)
+        {
+            now += 600;
+            tick();
+        }
+        assertEquals(0, savedXp());
+        now += 600;
+        assertNull(tick());
+        assertEquals(99, savedXp());
+        assertNotEquals(oldQuests, saved("quests.json"));
+        assertEquals(20, quantity("bank.json"));
+        assertEquals("cached", row("bank").get("status").getAsString());
+        assertFalse(row("inventory").get("pending").getAsBoolean());
+        assertEquals(0, saved("inventory.json").getAsJsonArray("items").size());
+        assertEquals(3, quantity("equipment.json"));
+        assertFalse(Files.exists(folder.getRoot().toPath().resolve("slayer_profile.json")));
+        assertFalse(Files.exists(folder.getRoot().toPath().resolve("planner_snapshot.json")));
+        int idleReads = reads;
+        now += 3600000;
+        assertNull(tick());
+        assertEquals(idleReads, reads);
+    }
+
+    @Test
+    public void legacyBankPreservesSlotsAndSingletonsAndSkipsUnownedRows() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        bankOpen = true;
+        update(InventoryID.BANK, new Item(102, 1), new Item(101, 1));
+        sources.put(InventoryID.SEED_VAULT, stub(ItemContainer.class, (method, args) -> items.get(InventoryID.SEED_VAULT)));
+        itemEvent(InventoryID.SEED_VAULT, new Item(105, 8));
+        plugin.observeCollectionEntry("Example", Map.of("tab", "Other", "items", List.of(), "total_items", 0, "obtained_count", 0));
+        tick();
+        assertEquals(8, quantity("seed_vault.json"));
+        assertEquals(1, saved("collection_log.json").get("entries_scraped").getAsInt());
+        JsonObject bank = saved("bank.json");
+        assertEquals(1, bank.getAsJsonArray("items").size());
+        assertEquals(1, quantity("bank.json"));
+        assertEquals(1, bank.getAsJsonArray("items").get(0).getAsJsonObject().get("slot").getAsInt());
+        assertEquals(0, bank.getAsJsonArray("placeholders").get(0).getAsJsonObject().get("owned_quantity").getAsInt());
+        String target = System.getProperty("characterExport.sampleDir");
+        if (target != null)
+        {
+            Path directory = Files.createDirectories(Path.of(target).resolveSibling("legacy-preview"));
+            for (String key : List.of("character", "quests", "diaries", "combat_achievements", "inventory", "equipment", "bank", "seed_vault", "collection_log"))
+                Files.writeString(directory.resolve(key + ".json"), saved(key + ".json").toString());
+        }
+        itemEvent(InventoryID.BANK, new Item(102, 1));
+        now += 5000;
+        tick();
+        assertEquals(0, saved("bank.json").getAsJsonArray("items").size());
+    }
+
+    @Test
+    public void autoKeepsRestoredCollectionHistoricalUntilNewObservation() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        Path file = folder.getRoot().toPath().resolve("collection_log.json");
+        String previous = gson.toJson(Map.of("tabs", Map.of("Other", Map.of("Old", Map.of("tab", "Other")))));
+        Files.writeString(file, previous);
+        tick();
+        assertEquals(previous, Files.readString(file));
+        Map<String, Object> entry = Map.of("tab", "Other", "items", List.of());
+        plugin.observeCollectionEntry("New", entry);
+        now += 600;
+        tick();
+        JsonObject current = saved("collection_log.json");
+        assertEquals(2, current.get("entries_scraped").getAsInt());
+        plugin.observeCollectionEntry("New", entry);
+        now += 600;
+        tick();
+        assertEquals(current, saved("collection_log.json"));
+    }
+
+    @Test
+    public void collectionPagesDoNotDelayProgressAfterFullCapture() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        exportNow();
+        for (int i = 1; i <= 5; i++)
+        {
+            xpEvent(i);
+            plugin.observeCollectionEntry("Entry " + i, Map.of("tab", "Other", "items", List.of()));
+            now += 600;
+            tick();
+            assertEquals(i, saved("collection_log.json").get("entries_scraped").getAsInt());
+            assertEquals(i == 5 ? 5 : 0, savedXp());
+        }
+    }
+
+    @Test
+    public void autoWritesLatestChangeEachTickAndSkipsUnchangedItems() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        bankOpen = true;
+        exportNow();
+        for (int i = 1; i <= 6; i++)
+        {
+            itemEvent(InventoryID.BANK, new Item(101, 999));
+            itemEvent(InventoryID.BANK, new Item(101, i));
+            itemEvent(InventoryID.INV, new Item(101, 10 - i));
+            now += 600;
+            tick();
+            assertEquals(i, quantity("bank.json"));
+            assertEquals(10 - i, quantity("inventory.json"));
+        }
+        JsonObject last = saved("bank.json");
+        itemEvent(InventoryID.BANK, new Item(101, 6));
+        now += 600;
+        tick();
+        assertEquals(last, saved("bank.json"));
+    }
+
+    @Test
+    public void plannerEditorAndPreviewStayInsideThePlanner() throws Exception
+    {
+        optedIn = bankOpen = storageSignalsEnabled = true;
+        bits.put(VarbitID.BANK_TAB_1, 2);
+        bits.put(VarbitID.PLANK_SACK_OAK, 6);
+        update(InventoryID.BANK, new Item(101, 8));
+        List<String> copies = new java.util.ArrayList<>();
+        SwingUtilities.invokeAndWait(() ->
+        {
+            sidebar.planner.files = new PlanFiles(gson, Runnable::run);
+            sidebar.planner.clipboard = copies::add;
+            sidebar.setAccount("Example", folder.getRoot().toPath());
+        });
+        SwingUtilities.invokeAndWait(() -> {});
+        exportNow();
+        SwingUtilities.invokeAndWait(() ->
+        {
+            click(sidebar, "Open planner");
+            JComboBox<?> view = find(sidebar.planner, JComboBox.class);
+            sidebar.planner.setSize(210, 460);
+            for (String name : Planner.VIEWS)
+            {
+                view.setSelectedItem(name);
+                layoutTree(sidebar.planner);
+                var scroll = find(sidebar.planner, javax.swing.JScrollPane.class);
+                assertTrue(name, scroll.getHeight() >= 200);
+                assertTrue(name, scroll.getX() + scroll.getWidth() <= 210);
+            }
+            view.setSelectedItem("Find items");
+            assertTrue(plannerText(), plannerText().contains("Tab 1") && plannerText().contains("Plank sack 6"));
+            view.setSelectedItem("Private copy");
+            assertTrue(copies.isEmpty());
+            click(sidebar, "Copy preview");
+            assertFalse(copies.get(0).contains("Example"));
+            view.setSelectedItem("File health");
+            assertTrue(plannerText().contains("bank.json"));
+            view.setSelectedItem("My plans");
+            click(sidebar, "Create plan");
+            find(sidebar.planner, javax.swing.JTextPane.class).setText("Trip\n2 Test sword");
+            click(sidebar, "Save plan");
+        });
+        SwingUtilities.invokeAndWait(() ->
+        {
+            assertTrue(plannerText(), plannerText().contains("4 trips"));
+            click(sidebar, "Delete plan");
+            click(sidebar, "Confirm delete");
+        });
+        SwingUtilities.invokeAndWait(() -> assertTrue(plannerText().contains("One line per requirement")));
+        assertEquals("{}", Files.readString(folder.getRoot().toPath().resolve(PlanFiles.FILE)));
+    }
+
+    @Test
+    public void maskHidesWorldAndNameAndChangesOnHop() throws Exception
+    {
+        mask = true;
+        exportNow();
+        JsonObject data = saved("character.json");
+        String alias = data.get("account_name").getAsString();
+        assertTrue(alias.startsWith("User"));
+        assertFalse(data.toString().contains(playerName));
+        assertEquals(0, data.get("world").getAsInt());
+        assertEquals(0, data.getAsJsonArray("world_types").size());
+        end(GameState.HOPPING);
+        clientState = GameState.LOGGED_IN;
+        exportNow();
+        assertNotEquals(alias, saved("character.json").get("account_name").getAsString());
+        mask = false;
+        exportNow();
+        assertEquals(playerName, saved("character.json").get("account_name").getAsString());
+    }
+
+    @Test
+    public void autoLogoutFlushesLatestObservedItemsOnly() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        tick();
+        itemEvent(InventoryID.INV, new Item(101, 4));
+        itemEvent(InventoryID.INV, new Item(101, 7));
+        update(InventoryID.INV);
+        end(GameState.HOPPING);
+        assertEquals(7, quantity("inventory.json"));
+        clientState = GameState.LOGGED_IN;
+        tick();
+        assertEquals(0, saved("inventory.json").getAsJsonArray("items").size());
+    }
+
+    @Test
+    public void autoRespectsPinDisabledSourcesAndModeSwitch() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        bankOpen = pinVisible = true;
+        tick();
+        itemEvent(InventoryID.BANK, new Item(101, 9));
+        now += 6000;
+        tick();
+        Path bank = folder.getRoot().toPath().resolve("bank.json");
+        assertFalse(Files.exists(bank));
+        pinVisible = false;
+        tick();
+        assertEquals(9, quantity("bank.json"));
+        itemEvent(InventoryID.BANK, new Item(101, 12));
+        bankEnabled = false;
+        tick();
+        xpEvent(44);
+        frequency = ExportFrequency.MANUAL;
+        now += 6000;
+        tick();
+        end(GameState.LOGIN_SCREEN);
+        assertEquals(9, quantity("bank.json"));
+        assertEquals(0, savedXp());
+    }
+
+    @Test
+    public void manualCaptureSupersedesAutoQueueAndSurvivesLaterChanges() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        optedIn = bankOpen = showOverview = true;
+        tick();
+        itemEvent(InventoryID.INV, new Item(101, 4));
+        update(InventoryID.INV, new Item(101, 8));
+        JsonObject pair = exportNow();
+        assertNotNull(pair);
+        now += 6000;
+        assertEquals(pair, tick());
+        assertEquals(8, quantity("inventory.json"));
+        itemEvent(InventoryID.INV, new Item(101, 9));
+        assertEquals(pair, tick());
+        assertEquals(9, quantity("inventory.json"));
+        assertTrue(row("holdings").get("changes_after_tick").getAsBoolean());
+        exportNow();
+        assertFalse(row("holdings").has("changes_after_tick"));
+    }
+
+    @Test
+    public void explicitManualDoesNotExportOnLoginChangesOrLogout() throws Exception
+    {
+        assertEquals(ExportFrequency.MANUAL, frequency);
         optedIn = bankOpen = showOverview = farmingEnabled = exchangeEnabled = true;
         tick();
-        update(InventoryID.BANK, new Item(101, 5));
-        stat(100);
+        itemEvent(InventoryID.BANK, new Item(101, 5));
+        xpEvent(100);
         changed(VarbitID.IRONMAN, -1);
         offer(1, net.runelite.api.GrandExchangeOfferState.BUYING);
         now += TimeUnit.DAYS.toMillis(1);
@@ -1444,6 +1752,21 @@ public class HoldingsIntegrationTest
             assertEquals(List.of("inventory"), requests);
             assertFalse(label(panel, "Core files checked").isVisible());
         });
+    }
+
+    @Test
+    public void existingFilesGetManualRefreshHintUntilFirstRun() throws Exception
+    {
+        Path dir = folder.getRoot().toPath();
+        Path old = Files.writeString(dir.resolve("bank.json"), "{\"plugin_version\":\"0.6.0\"}");
+        sidebar.setAccount("Example", dir);
+        tick();
+        String hint = "Use Export All Data to refresh";
+        SwingUtilities.invokeAndWait(() -> assertTrue(label(sidebar, hint).isVisible()));
+        assertTrue(Files.readString(old).contains("0.6.0"));
+        bankOpen = true;
+        exportNow();
+        SwingUtilities.invokeAndWait(() -> assertFalse(label(sidebar, hint).isVisible()));
     }
 
     @Test

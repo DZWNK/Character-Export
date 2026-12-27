@@ -8,10 +8,21 @@ Choose the sources you want in Character Export settings. Open any storage
 you want to include, wait for it to load and click **Export All Data**.
 Only enabled sources available to RuneLite can be refreshed.
 
-The 1.0 preview defaults to **Manual only** for new profiles. For periodic snapshots, set
-**Export frequency** to every 1, 3 or 6 hours. A manual run restarts the
-timer. Login, item changes and XP gains no longer trigger exports.
-See [how the schedule works and why it changed](docs/export-schedule.md).
+## Upgrading from 0.6
+
+**Auto · legacy files** is the 1.0 default when no frequency is saved.
+It keeps the same account folder and automatically updates enabled
+character, quest, diary, combat achievement, collection log, bank, seed
+vault, inventory and equipment files. Load storage to refresh it. Auto queues the latest changed items and
+collection pages on the next eligible game tick (about 0.6 seconds).
+Progress checks run at most every five ticks (about three seconds).
+Disk writes and dashboard refreshes can take longer.
+
+**Export All Data** saves a full snapshot in any mode. Use it for the
+planner, the holdings API and additional files. If you choose **Manual
+only** or a 1, 3 or 6 hour schedule, automatic change updates stop.
+Existing saved frequency choices remain in effect. Check [timing and
+limits](docs/export-schedule.md) and the [reader guide](docs/consumers.md).
 
 ## Plan from an export
 
@@ -23,6 +34,21 @@ in planner_snapshot.json. **Cached** shows its original timestamp after a
 closed-bank export or restart. **Latest items** shows new bag and gear
 readings separately. **Planner history** optionally records daily
 progress in the character folder. History and the API default to off.
+
+The same planner menu includes **My plans** for custom trips and goals,
+**Changes** for comparing captures and **Find items** for locations.
+**File health** works without the API. It reports local export status.
+Use **Private copy** to review a single category before copying it.
+
+**Privacy & diagnostics → Mask name and world** substitutes a login alias,
+world 0 and empty world types in future character files and masks the
+Slayer header. The account folder, planner cache, logs and older files can
+still identify you. Keep the directory private. Turning a source off leaves
+previous files on disk.
+
+Developers can try the [offline examples](examples/holdings.html) with
+fictional data and [read and watch files](docs/consumers.md#reusable-readers).
+The JSON is compact in 1.0. Parse the document independently of whitespace.
 
 ## Setup and presets
 
@@ -51,10 +77,10 @@ turning off the bank also removes its contents from the next item snapshot.
 ### Restore defaults
 
 In **Setup & presets**, choose **Restore defaults…** to review the reset.
-**Back** cancels it. **Reset** restores manual timing and the 13 core
-exports in the current RuneLite profile. It switches off the API, account
+**Back** cancels it. **Reset** restores Auto for the original nine files and enables
+all 13 core exports in the current RuneLite profile. It switches off the API, account
 overview, planner history, Slayer task, additional data and debug logging. Existing files
-and the saved custom preset stay in place. This reset has no undo.
+and the saved custom preset stay in place. Reset also makes your name and world visible again in future exports. This reset has no undo.
 
 ## Export one file
 
@@ -78,7 +104,7 @@ Use the arrow beside a section to show or hide its settings. Collapsing a sectio
 | **Character & Progress** | Character, quests, diaries, combat achievements, collection log and Slayer task |
 | **Items & Storage** | Bank, inventory, equipment, rune pouch, looting bag, potion storage, seed vault and group storage |
 | **Additional Data** | The nine [optional account files](#optional-account-files), all off by default |
-| **Troubleshooting** | Debug logging |
+| **Privacy & diagnostics** | Mask name and world, Debug logging |
 
 All four sections in settings and all four sidebar sections start expanded. Existing profiles keep their saved export choices.
 
@@ -115,13 +141,17 @@ Farming reveals visited areas. Exchange can include quantities and prices.
 Files remain on disk when disabled. The [reader guide](docs/consumers.md)
 covers schemas, privacy, fictional accounts, diagnostics and migration.
 
-## Local holdings API (preview)
+## Local holdings API
 
 Enable **Local holdings API** in Character Export, keep bank, inventory and equipment
 enabled, then open your bank. Click **Export All Data** once it loads. Wait for **Item snapshot: 3/3 saved** under **Items & Storage**.
 Use **Files & Tools → Copy Item File Path** to give a local reader the path to `holdings.json`.
 It contains the three sections together. Copying a path does not request another export.
 The optional API is off by default. No network service or upload is involved.
+
+The planner uses this same capture to keep a complete item count separate
+from later, partial readings. Developers can [try a packing list example](docs/consumers.md)
+with fictional data and check how it handles a cached bank.
 
 Open the [offline viewer](examples/holdings.html) directly from disk for fictional
 examples or to inspect a local snapshot. No installation is needed.
@@ -141,7 +171,7 @@ See the [coverage catalogue](docs/coverage.md) and [unlock guide](docs/unlocks.m
 | `diaries.json` | 12 areas × 4 tiers: completion flag, tasks-done count, named task list |
 | `combat_achievements.json` | Client tier counts and named tasks with catalogue checks |
 | `collection_log.json` | Incremental per-page accumulation, organised by tab |
-| `bank.json` | Full bank contents with item names; placeholders are marked `"placeholder": true` and bank fillers are left out |
+| `bank.json` | Owned stacks in `items`, marked layout rows in `placeholders` with fillers omitted |
 | `potion_storage.json` | Stored potions with total doses and selected withdraw dose |
 | `seed_vault.json` | Full seed vault contents |
 | `group_storage.json` | Shared storage contents for Group Ironman accounts (including hardcore) |
@@ -150,7 +180,9 @@ See the [coverage catalogue](docs/coverage.md) and [unlock guide](docs/unlocks.m
 | `looting_bag.json` | Contents when the client has loaded the bag |
 | `rune_pouch.json` | Rune IDs and quantities from up to six slots |
 
-For owned bank totals, skip rows with `"placeholder": true` before summing quantities.
+In 1.0, `bank.json` counts only owned stacks in `item_count`. For layout,
+combine both lists by `slot`. Earlier files and the versioned holdings API
+can have flagged placeholders inside `items`. Skip those when counting.
 Unavailable sources may retain their last saved data. Check the overview before using an old file.
 
 ### Slayer profile and character details
@@ -168,7 +200,7 @@ and assignment restrictions. An empty `task` object indicates that no assignment
 
 ### Notes on coverage
 
-- **Diaries**: tier completion and tasks-done counts are always available. Named per-task lists require opening the diary journal in-game (all areas except Karamja, which has individual varbits). Widget-scraped data persists across sessions.
+- **Diaries**: tier completion and tasks-done counts are always available. Named per-task lists require opening the diary journal in-game (all areas except Karamja, which has individual varbits). Export those readings before logging out. The saved file can outlast the session.
 - **Collection log**: requires physically opening each entry in the collection log. Browse pages, then export before leaving the session to save them.
 - **Potion Storage**: requires opening Potion Storage from the bank to refresh doses. Counts are exported as total doses because Potion Storage does not preserve individual vial sizes.
 - **Quests**: only 3-state progress (not started / in progress / finished). Per-step progress is not exposed by the RuneLite API.
@@ -188,7 +220,7 @@ There is intentionally no configurable output path.
 
 ## Debug logging
 
-Enable **Troubleshooting → Debug logging** to write additional observability files to `.runelite/character-exporter/`:
+Enable **Privacy & diagnostics → Debug logging** to write additional observability files to `.runelite/character-exporter/`:
 
 | File | Contents |
 |------|----------|

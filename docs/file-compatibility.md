@@ -5,6 +5,14 @@ needs read access only. It cannot request exports. Names, possessions and
 progress may be private. Keep files and diagnostic logs on the player's
 machine unless the player chooses to share them.
 
+## Upgrading existing readers
+
+[Auto](export-schedule.md) covers nine original files. A folder notification
+can indicate a single changed dataset. The holdings manifest identifies a
+full item capture. In 1.0, bank.json keeps owned stacks in `items` and
+layout markers in `placeholders`. Merge both arrays by slot for a bank
+layout. The [migration guide](consumers.md) covers older bank rows.
+
 ## Version 1 reader contract
 
 - Use the [holdings schema](holdings.schema.json) for the optional item

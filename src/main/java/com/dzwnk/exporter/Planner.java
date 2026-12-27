@@ -13,7 +13,7 @@ import static com.dzwnk.exporter.BankedXp.format;
 final class Planner
 {
     static final String[] VIEWS = {"Next steps", "Activities", "Banked XP", "Quest prep", "Diaries",
-        "Gear", "Bank insights", "Find items", "Supplies", "History", "Latest items"};
+        "Gear", "Bank insights", "Find items", "Supplies", "History", "Changes", "My plans", "Latest items", "File health", "Private copy"};
     static final String[] GOALS = {"Song of the Elves", "Base 70s", "Max skills", "Quest log", "Diary cape", "Barrows gloves", "Fire cape"};
     static final String[] TRIPS = {"Birdhouses", "Seaweed", "Island loop", "Gold smelting"};
     static final String[] QUESTS = {"Making History", "Song of the Elves", "Cook's Assistant", "Sheep Shearer", "X Marks the Spot",
@@ -50,6 +50,10 @@ final class Planner
             case "Find items": return find(query);
             case "Supplies": return s.forecast.isEmpty() ? s.history : s.forecast;
             case "History": return s.history;
+            case "Changes": return "Session start".equals(choice) ? s.sinceLogin : s.changes;
+            case "My plans": return "Create a custom checklist.";
+            case "File health": return "Open file health in the sidebar.";
+            case "Private copy": return "Select data to preview.";
             default: throw new IllegalArgumentException(view);
         }
     }
@@ -404,14 +408,28 @@ final class Planner
             var stock = item.getValue();
             if (matches(name, query) && ++matches <= 50)
                 out.append("# ").append(name).append(" × ").append(stock.total()).append("\n")
-                    .append(stock.locations()).append("\n");
+                    .append(stock.locations()).append("\n")
+                    .append(s.details.slots.containsKey(name) ? s.details.slots.get(name) + "\n" : "");
         }
         for (var seed : s.vault.entrySet())
         {
             if (matches(seed.getKey(), query) && ++matches <= 50)
                 out.append("# ").append(seed.getKey()).append("\nVault ").append(seed.getValue()).append("\n");
         }
+        for (var source : s.details.stores.entrySet())
+        {
+            for (var item : source.getValue().entrySet())
+            {
+                if (matches(item.getKey(), query) && ++matches <= 50)
+                    out.append("# ").append(item.getKey()).append("\n").append(source.getKey())
+                        .append(" ").append(item.getValue()).append("\n");
+            }
+        }
         if (matches > 50) out.insert(0, "First 50 of " + matches + " rows. Narrow your search.\n");
-        return out.length() == 0 ? "No matching observed items." : out.toString();
+        if (out.length() == 0) out.append("No matching observed items.\n");
+        return out.append("\n# Coverage\nBank, bag and worn")
+            .append(s.vaultObserved ? ", vault" : "")
+            .append(s.details.stores.isEmpty() ? "" : ", " + String.join(", ", s.details.stores.keySet()))
+            .append(". Other stores unknown. Extra locations are separate from personal totals.").toString();
     }
 }

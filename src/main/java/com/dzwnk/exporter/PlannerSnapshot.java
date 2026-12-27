@@ -13,6 +13,13 @@ import net.runelite.client.game.ItemStats;
 final class PlannerSnapshot
 {
     transient Instant time;
+    transient final PlanInsights details = new PlanInsights();
+    transient String sinceLogin = "Save another complete plan to compare this session.";
+    transient String changes = "Save two complete plans to compare changes.";
+    transient final Map<String, Double> rates = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    transient final Map<String, Boolean> diaryGoals = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    Long pricedBank;
+    java.util.Set<Integer> collection;
     transient boolean bagObserved;
     transient boolean wornObserved;
     transient boolean bankObserved;
@@ -98,6 +105,11 @@ final class PlannerSnapshot
                 {
                     complete = false;
                     name = "Unknown item " + id;
+                }
+                if (manager != null && kind == ContainerKind.BANK)
+                {
+                    long price = manager.getItemPrice(id);
+                    if (price > 0) pricedBank = (pricedBank == null ? 0 : pricedBank) + amount * price;
                 }
                 if (manager != null && !items.containsKey(name))
                 {

@@ -35,13 +35,15 @@ character folder. Earlier exports without these fields need a new capture.
 last_observed records a saved observation or an explicit successful recheck.
 last_changed records when the current published content was first saved in
 this login. Unchanged automatic events can be skipped. In particular, repeated
-checks do not require rewriting large files. item_count counts rows, including
-placeholders. Use owned_quantity for ownership.
+checks do not require rewriting large files. item_count counts rows in items. The 1.0 bank file
+keeps layout slots in a separate placeholders array. Older files can
+include placeholders inside items. Use owned_quantity for ownership.
 
 Holdings v1 keeps its own login identity. Match holdings_login_id and capture_id
 to the [holdings pair](holdings.md) and check each container's own timestamps.
-A snapshot describes the last run. Changes between exports do not flag
-the file as stale. Older previews could report changes_after_tick.
+A snapshot describes the last run. In Auto, a later personal item change can set
+changes_after_tick and mark a published holdings entry partial.
+A new full capture clears the warning. Its absence cannot guarantee freshness.
 Logout can mark an existing index ended without rereading the account.
 Separate files can have newer data. Wait for another complete observation
 before calculating synchronized totals. The overview is an index, not an
