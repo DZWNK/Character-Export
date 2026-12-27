@@ -1,5 +1,22 @@
 # Changes
 
+## 1.0.0 · Development preview
+
+* Adds the [sidebar planner](docs/planner.md) with snapshot-based goals, trip and quest lists, XP estimates, gear comparisons, item search and bank insights.
+* Keeps the last complete plan across restarts when the Local holdings API is on. Current, Cached and Plan unavailable identify coverage. Latest items shows fresh inventory and equipment separately.
+* Adds opt-in local daily progress history and supply forecasts. Existing holdings and individual export formats stay compatible.
+* Export one core file from the sidebar without restarting the full export timer.
+* See which files need attention and how to retry a failed save.
+* Restore the current profile's defaults after confirmation. Existing files and saved custom choices stay in place.
+* Documents [file compatibility](docs/file-compatibility.md) for local readers.
+
+## 0.9.0 · Unreleased
+
+* Adds a short setup guide and presets for progress, items and custom file selections. Preview changes before applying and undo the last preset.
+* Clarifies when storage files are old and how to refresh them.
+* Adds optional essence pouch and respawn readings. Existing file paths, settings and export frequency are unchanged.
+* Uses the same item reading for each individual file and the combined item snapshot.
+
 ## 0.8.0 · Unreleased
 
 * Players can save all enabled, available data with **Export All Data**.

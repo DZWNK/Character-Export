@@ -24,8 +24,8 @@ No interface comparison is implied by a successful compile.
 | potion_storage potions, vial_count, total_doses | Client potion enums and dose scripts | Open storage | Finished and unfinished by potion_enum_id, withdraw_item_id and unfinished. Doses do not identify vial sizes | potionStorageRowPreservesDoseCountsAndStableIdentity |
 | slayer_task task | Direct assignment variables | Normal world | Plugin data directory. Empty object for no task | SlayerTaskSnapshotTest |
 | slayer_profile points, streaks and raw flags | Direct variables | Opt in | See [Slayer profile](slayer-profile.md) for slot limits | characterAndSlayerHaveSeparateReliableSources |
-| unlocks prayers, travel, rewards, auto_weed | Direct flags and derived Auto-weed state | Opt in | [Selected unlocks](unlocks.md) only | distinguishesPurchasedFromEnabledAndUnknown |
-| storage_signals leprechaun and charges | Direct allowlist in StorageSignals.java | Opt in | Raw FARMING_TOOLS fields include extensions. CHARGES quantity readings may be stale or lack an item instance. Never sum or treat zero as proof of absence | rawStorageSignalsAreSeparateFromOwnedTotals |
+| unlocks prayers, travel, rewards, respawn, auto_weed | Direct flags and derived Auto-weed state | Opt in | [Selected unlocks](unlocks.md) only | distinguishesPurchasedFromEnabledAndUnknown |
+| storage_signals leprechaun, essence_pouches and charges | Direct allowlist in StorageSignals.java | Opt in | Raw FARMING_TOOLS fields include extensions. CHARGES quantity readings may be stale or lack an item instance. Never sum or treat zero as proof of absence | rawStorageSignalsAreSeparateFromOwnedTotals |
 | farming contract, areas, birdhouses and seaweed | Observed region variables and derived estimates | Opt in, two ticks in supported areas | [Farming](farming.md) covers 37 primary regions. This login only | farmAreasRequireSettledRegionAndResetOnHop |
 | house fixtures, nexus | Direct variables | Opt in | [Packed configuration only](observations.md) | rewardHouseBossAndKingdomUseIndependentSources |
 | rewards balances, purchases | Direct variables | Opt in | [Selected shops only](observations.md) | rewardHouseBossAndKingdomUseIndependentSources |
@@ -34,6 +34,15 @@ No interface comparison is implied by a successful compile.
 | exchange slots | Observed offer events | Opt in, slot events | [Observed slots only](observations.md) | exchangeUsesOnlyObservedSlotsAndFlushesOnLogout |
 | holdings datasets, owned_quantity | Derived from three enabled containers | Opt in, loaded sources | [Pair with manifest](holdings.md). Bank can be cached | HoldingsApiTest |
 | account_overview datasets, login_id, login_ended | Publication records | Opt in, end marker at session end | [Read status before data](account-overview.md). Partial rows can also be historical | test_overview.py |
+
+## Essence pouches
+
+With **Storage signals** enabled, 0.9.0 adds optional raw readings for
+small, medium, large, giant and colossal essence pouches. Check the pouches
+in game and export again to compare the readings. The [field reference](signals.md)
+lists the underlying client variables. No pouch identity, capacity, essence
+type or ownership is inferred. A zero reading alone cannot confirm an empty
+pouch. Never add these signals to bank, inventory or holdings totals.
 
 ## Explicit gaps
 

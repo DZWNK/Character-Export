@@ -74,7 +74,8 @@ public final class PreviewBenchmark
                 }
             }
         }
-        if ("idle".equals(action) && writes != 0) throw new AssertionError("Idle rewrites");
+        if (!action.endsWith("Export") && writes != 0) throw new AssertionError("Unexpected writes in " + action);
+        if ("bankExport".equals(action) && writes < samples) throw new AssertionError("Missing bank writes");
         System.out.printf(Locale.ROOT, "%s %s %.3f %.3f %.3f %d %d %d %d%n",
             mode, action, p95(capture), p95(drain), processor / 1e6 / samples,
             writes, bytes, collections() - gc, peakHeap / 1048576);
@@ -91,7 +92,7 @@ public final class PreviewBenchmark
             {
                 fixture.setup();
                 fixture.previewSettings(!"legacy".equals(mode), "combined".equals(mode));
-                for (String action : new String[]{"idle", "reopen", "inventory", "bank", "signals"})
+                for (String action : new String[]{"idle", "reopen", "inventory", "bank", "signals", "repeatExport", "bankExport"})
                 {
                     run(fixture, mode, action, 100);
                 }

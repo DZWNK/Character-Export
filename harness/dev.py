@@ -41,7 +41,7 @@ def windows_root():
     profile = output(*powershell("-Command", "[Console]::WriteLine($env:USERPROFILE)"))
     if not profile or "\n" in profile:
         raise RuntimeError("Could not resolve the Windows user profile.")
-    root = Path(output("wslpath", "-u", profile)) / "character-export-dev"
+    root = Path(output("wslpath", "-u", profile)) / "character-export-dev-1.0"
     if not root.is_absolute() or not root.parent.is_dir():
         raise RuntimeError("Windows user directory unavailable.")
     return root

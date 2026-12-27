@@ -10,6 +10,8 @@ No server, key, upload or debug logging is needed. Files reveal possessions to a
 with access to the folder. Disabling the API stops new captures. Pending writes may
 finish and existing files stay on disk. Check timestamps before sharing or importing.
 
+The [sidebar planner](planner.md) retains a complete local plan across sessions in planner_snapshot.json. That file is private to the planner. The API continues to mark unobserved banks cached or unknown and never imports prior-session rows into a fresh capture.
+
 ## Try it without RuneLite
 
 Open [holdings.html](../examples/holdings.html) locally in a browser. Change the

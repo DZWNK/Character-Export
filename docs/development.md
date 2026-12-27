@@ -12,6 +12,13 @@ Run these commands from the checkout in WSL. The checkout needs JDK 11+, a popul
 
 Exit codes are 0 for command success, 1 for an error and 2 for missing evidence. A successful launch proves startup only. Gradle can reuse up-to-date tasks. If game updates require a new client, refresh dependencies deliberately with `./gradlew build shadowJar --refresh-dependencies` before another launch. This refresh requires network access.
 
+## Preview isolation
+
+Run the launcher from this checkout. Its Windows profile, logs and staged
+builds use `%USERPROFILE%\character-export-dev-1.0`. Keep earlier developer
+sessions closed when comparing versions. Use fictional fixtures for reader
+checks. Do not move sign-in data or character folders between installations.
+
 ## Sidebar checks
 
 Confirm that all four sections start expanded in both settings and the sidebar.
@@ -39,7 +46,7 @@ No automated game input, login, credential copying or production imports. A live
 
 ## Files and recovery
 
-The root is `%USERPROFILE%\character-export-dev`. The script copies only the all-in-one test jar and its Windows helpers to `builds\<sha256>`. It uses `home\.runelite` for this developer profile and its exports, and `logs\<run-id>` for the startup probe, stdout, stderr, launcher output and report.json. The process ID is recorded separately. Never copy credentials or session files from the installed client.
+The root is `%USERPROFILE%\character-export-dev-1.0`. The script copies only the all-in-one test jar and its Windows helpers to `builds\<sha256>`. It uses `home\.runelite` for this developer profile and its exports, and `logs\<run-id>` for the startup probe, stdout, stderr, launcher output and report.json. The process ID is recorded separately. Never copy credentials or session files from the installed client.
 
 The local WSL build/dev directory holds checked.json and latest.json. A clean build that removes these records requires another tracked launch. A changed jar needs a new launch. A second launch while the client is alive is refused. Close only the development window before starting a new build. Check launcher.log and the probe on startup failures. If a previously active client has exited, watch reports recorded observations and cannot collect new ones. A file timestamp alone is insufficient proof of a live export.
 
@@ -138,3 +145,18 @@ GC and peak sampled heap cover the entire test JVM, including the harness
 and earlier phases. The writer drains between samples. These samples exercise ordinary activity without requesting exports. Expect zero snapshot writes. See HoldingsIntegrationTest for explicit runs and blocked writes.
 The numbers are not live frame times, disk traffic or memory retained by
 RuneLite. Profile matched real sessions separately with owner consent.
+
+## 1.0 planner playtest
+
+With setup and all categories expanded, open the planner. Confirm the export menu disappears, results grow with window height and **Back to exports** restores the previous section choices. Confirm the export menu scrolls in a short window.
+
+Use the isolated developer client and a single character. Keep the watcher running through the bank, equipment, world hop and logout sequence above. For [planner coverage](planner.md), also check the following.
+
+1. Leave history off. With Local holdings API off, open the planner and verify setup guidance. Enable the API and include character, quests, diaries and all three personal item sources. Export with the bank loaded.
+2. Verify the saved time. Search for a stack, an equipped item and a placeholder. Compare the counts to the actual bank, inventory and worn gear. A placeholder alone must contribute nothing.
+3. In Next steps compare Song of the Elves gaps, Barrows gloves progress, Fire cape doses and base skill targets to the account. Search quest entries and open a diary journal page before another export.
+4. Change Activities from one to three island trips. Consumables should triple and tools stay at one. Compare gold XP and two potion batches to the ingredient counts. Check Quest prep against a completed quest and an unfinished one.
+5. Compare Gear candidates for two stats. Check the weapon and shield combination. Review Bank insights and check a duplicate stack. Do not consume or sell anything for this test.
+6. If testing history, enable Planner history in the isolated profile. Export twice on the same day and check for one daily sample. Supplies should request more samples. Turn history off and export again. Verify the history file remains unchanged.
+7. Note the Current time and item totals. Close the bank and export. Verify Cached, the original timestamp and unchanged combined counts. Equip or remove one item and export again. Verify the change under Latest items while the plan retains its original locations. Reopen and export to return to Current. An individual export leaves the planner timestamp unchanged. Hop and verify Cached before opening the bank again. Log out and verify that the active plan clears. Restart and sign into the same character to check restoration without a new export.
+8. Record any clipped text, slow searches, unexpected item variants or inaccurate recommendations. The file watcher checks published data. The sidebar still requires visual review.

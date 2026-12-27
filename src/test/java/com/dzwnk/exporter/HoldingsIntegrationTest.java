@@ -34,6 +34,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -78,6 +79,8 @@ public class HoldingsIntegrationTest
     private String capacity = "";
     private ExportFrequency frequency = ExportFrequency.MANUAL;
     private boolean optedIn;
+    private boolean history;
+    private CharacterStateExporterPanel sidebar;
     private boolean bankEnabled = true;
     private int reads;
     private int xp;
@@ -144,6 +147,7 @@ public class HoldingsIntegrationTest
                 case "getTopLevelWorldView": return stub(net.runelite.api.WorldView.class, (name, params) -> instance);
                 case "getItemContainer": return sources.get(args[0]);
                 case "getStructComposition": return null;
+                case "getEnum": return stub(net.runelite.api.EnumComposition.class, (name, params) -> 0);
                 case "runScript": return null;
                 case "getIntStack": return new int[]{questState};
                 case "getVarpValue": return varps.getOrDefault(args[0], 0);
@@ -181,6 +185,7 @@ public class HoldingsIntegrationTest
             @Override public boolean exportSlayerProfile() { return profileEnabled; }
             @Override public boolean exportOverview() { return showOverview; }
             @Override public boolean exportHoldings() { return optedIn; }
+            @Override public boolean plannerHistory() { return history; }
             @Override public boolean exportBank() { return bankEnabled; }
             @Override public boolean exportRunePouch() { return false; }
         });
@@ -192,7 +197,8 @@ public class HoldingsIntegrationTest
         set("prettyGson", gson);
         CharacterStateExporterPanel[] panel = new CharacterStateExporterPanel[1];
         SwingUtilities.invokeAndWait(() -> panel[0] = new CharacterStateExporterPanel(() -> {}));
-        set("panel", panel[0]);
+        sidebar = panel[0];
+        set("panel", sidebar);
         for (int id : new int[]{InventoryID.BANK, InventoryID.INV, InventoryID.WORN})
         {
             items.put(id, new Item[0]);
@@ -521,6 +527,46 @@ public class HoldingsIntegrationTest
         }
     }
 
+    private static void layoutTree(java.awt.Container root)
+    {
+        root.doLayout();
+        for (var child : root.getComponents())
+            if (child.isVisible() && child instanceof java.awt.Container) layoutTree((java.awt.Container) child);
+    }
+
+    @Test
+    public void plannerReplacesMenuAndUsesRemainingHeight() throws Exception
+    {
+        CharacterStateExporterPanel panel = sidebar;
+        SwingUtilities.invokeAndWait(() ->
+        {
+            var menu = find(panel, javax.swing.JScrollPane.class);
+            var results = components(panel.planner).filter(javax.swing.JScrollPane.class::isInstance)
+                .map(javax.swing.JScrollPane.class::cast).findFirst().orElseThrow();
+            click(panel, "Items & Storage");
+            panel.setSize(242, 520);
+            layoutTree(panel);
+            assertTrue(menu.isVisible());
+            assertTrue(menu.getVerticalScrollBar().isVisible());
+            assertFalse(panel.planner.isVisible());
+            click(panel, "Open planner");
+            layoutTree(panel);
+            assertFalse(menu.isVisible());
+            assertTrue(panel.planner.isVisible());
+            int small = results.getHeight();
+            assertTrue(small > 200);
+            panel.setSize(242, 1200);
+            layoutTree(panel);
+            assertEquals(small + 680, results.getHeight());
+            click(panel, "Back to exports");
+            assertFalse(panel.planner.isVisible());
+            assertTrue(menu.isVisible());
+            assertFalse(components(panel).filter(JToggleButton.class::isInstance)
+                .map(JToggleButton.class::cast).filter(b -> "Items & Storage".equals(b.getActionCommand()))
+                .findFirst().orElseThrow().isSelected());
+        });
+    }
+
     @Test
     public void tallSidebarKeepsExpandedSectionsAtTheirNaturalHeight() throws Exception
     {
@@ -532,7 +578,9 @@ public class HoldingsIntegrationTest
                 if (!section.isEmpty()) click(panel, section);
                 panel.setSize(225, panel.getPreferredSize().height + 900);
                 panel.doLayout();
-                for (java.awt.Component child : panel.getComponents())
+                var menu = find(panel, javax.swing.JScrollPane.class);
+                layoutTree(panel);
+                for (java.awt.Component child : ((javax.swing.JPanel) menu.getViewport().getView()).getComponents())
                 {
                     if (child instanceof javax.swing.JPanel && child.isVisible())
                     {
@@ -579,6 +627,8 @@ public class HoldingsIntegrationTest
         SwingUtilities.invokeAndWait(() ->
         {
             assertTrue(label(panel, "Previous").getToolTipText().contains("Open the bank"));
+            assertTrue(label(panel, "Bank").getToolTipText().contains("Open the bank"));
+            assertTrue(label(panel, "Previous = older file").isVisible());
             assertTrue(label(panel, "Manual only").getToolTipText().contains("2 of 3"));
             assertFalse(java.util.Arrays.stream(panel.getComponents()).filter(JLabel.class::isInstance)
                 .map(JLabel.class::cast).anyMatch(l -> l.isVisible() && l.getText().contains("checked")));
@@ -623,7 +673,7 @@ public class HoldingsIntegrationTest
         });
         SwingUtilities.invokeAndWait(() ->
         {
-            assertTrue(find(view[0], JComboBox.class).getParent().isVisible());
+            assertTrue(filePicker(view[0]).getParent().isVisible());
             components(view[0]).filter(c -> c instanceof JButton || c instanceof JToggleButton || c instanceof JComboBox)
                 .forEach(control ->
                 {
@@ -633,7 +683,7 @@ public class HoldingsIntegrationTest
                     double bg = luminance(fill);
                     assertTrue((Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05) >= 4.5);
                 });
-            JComboBox<?> picker = find(view[0], JComboBox.class);
+            JComboBox<?> picker = filePicker(view[0]);
             picker.setSelectedItem(manifest.getFileName().toString());
             assertEquals(2, picker.getItemCount());
             assertTrue(copies.isEmpty());
@@ -646,14 +696,20 @@ public class HoldingsIntegrationTest
             click(view[0], "Copy File Path");
             click(view[0], "Copy Item File Path");
             assertEquals(List.of(dir.toString(), manifest.toString(), dir.resolve("holdings.json").toString()), copies);
-            assertEquals("manifest.json", find(view[0], JComboBox.class).getSelectedItem());
+            assertEquals("manifest.json", filePicker(view[0]).getSelectedItem());
             view[0].clearAccount();
         });
         SwingUtilities.invokeAndWait(() ->
         {
-            assertEquals(0, find(view[0], JComboBox.class).getItemCount());
+            assertEquals(0, filePicker(view[0]).getItemCount());
             assertEquals(3, copies.size());
         });
+    }
+
+    private static JComboBox<?> filePicker(CharacterStateExporterPanel panel)
+    {
+        return components(panel).filter(c -> "exportFiles".equals(c.getName()))
+            .map(JComboBox.class::cast).findFirst().orElseThrow();
     }
 
     private static double luminance(java.awt.Color color)
@@ -672,12 +728,15 @@ public class HoldingsIntegrationTest
     private static java.util.stream.Stream<java.awt.Component> components(java.awt.Container root)
     {
         return java.util.Arrays.stream(root.getComponents()).flatMap(component ->
-            component instanceof javax.swing.JPanel
+            component instanceof javax.swing.JScrollPane
+                ? java.util.stream.Stream.concat(java.util.stream.Stream.of(component),
+                    components(((javax.swing.JScrollPane) component).getViewport()))
+                : component instanceof javax.swing.JPanel
                 ? java.util.stream.Stream.concat(java.util.stream.Stream.of(component), components((java.awt.Container) component))
                 : java.util.stream.Stream.of(component));
     }
 
-    private static <T> T find(CharacterStateExporterPanel panel, Class<T> type)
+    private static <T> T find(java.awt.Container panel, Class<T> type)
     {
         return components(panel).filter(type::isInstance)
             .map(type::cast).findFirst().orElseThrow();
@@ -768,6 +827,215 @@ public class HoldingsIntegrationTest
         clientState = GameState.LOGGED_IN;
         exportNow();
         assertFalse(saved("unlocks.json").has("auto_weed_purchased"));
+    }
+
+    @Test
+    public void presetsRespectOptionalSourcesAndDoNotReviveDisabledBank() throws Exception
+    {
+        Map<String, String> settings = new HashMap<>();
+        settings.put("exportOverview", "true");
+        settings.put("exportHoldings", "true");
+        settings.put("exportUnlocks", "true");
+        for (ExportPresets.Source source : ExportPresets.Source.values()) settings.put(source.key, "true");
+        settings.put("exportRunePouch", "false");
+        CharacterStateExporterConfig config = stub(CharacterStateExporterConfig.class, (key, args) ->
+            key.equals("exportFrequency") ? ExportFrequency.MANUAL : Boolean.parseBoolean(settings.get(key)));
+        set("config", config);
+        ExportPresets presets = new ExportPresets(new ExportPresets.Store()
+        {
+            public long profile() { return 7; }
+            public void restoreDefaults() { fail("Unexpected reset"); }
+            public String read(String key) { return settings.get(key); }
+            public void write(String key, String value) { settings.put(key, value); }
+        }, config);
+        bankOpen = true;
+        items.put(InventoryID.BANK, new Item[]{new Item(101, 4)});
+        exportNow();
+        JsonObject prior = saved("bank.json");
+        presets.apply(presets.preview(ExportPresets.Choice.SAVE));
+        presets.apply(presets.preview(ExportPresets.Choice.PROGRESS));
+        JsonObject before = saved(AccountOverview.FILE);
+        tick();
+        assertEquals(before, saved(AccountOverview.FILE));
+        JsonObject disabled = exportNow().getAsJsonObject("datasets").getAsJsonObject("bank");
+        assertEquals("disabled", disabled.get("status").getAsString());
+        assertFalse(disabled.has("items"));
+        assertEquals(prior, saved("bank.json"));
+        assertFalse(row("bank").get("enabled").getAsBoolean());
+        assertTrue(row("unlocks").get("enabled").getAsBoolean());
+        assertTrue(row("character").get("enabled").getAsBoolean());
+        bankOpen = false;
+        presets.apply(presets.preview(ExportPresets.Choice.ITEMS));
+        assertEquals("unknown", bankTick().get("status").getAsString());
+        assertFalse(row("character").get("enabled").getAsBoolean());
+        assertTrue(row("inventory").get("enabled").getAsBoolean());
+        presets.apply(presets.preview(ExportPresets.Choice.CUSTOM));
+        bankOpen = true;
+        assertEquals("observed", bankTick().get("status").getAsString());
+        assertTrue(row("character").get("enabled").getAsBoolean());
+        assertFalse(row("rune_pouch").get("enabled").getAsBoolean());
+    }
+
+    @Test
+    public void plannerCachesWholePublishedPlanAndKeepsLatestItemsSeparate() throws Exception
+    {
+        bankOpen = optedIn = true;
+        update(InventoryID.BANK, new Item(101, 4), new Item(102, 1));
+        update(InventoryID.WORN, new Item(101, 1));
+        exportNow();
+        assertFalse(Files.exists(folder.getRoot().toPath().resolve(PlannerHistory.FILE)));
+        SwingUtilities.invokeAndWait(() ->
+        {
+            click(sidebar, "Open planner");
+            JComboBox<?> view = components(sidebar.planner).filter(JComboBox.class::isInstance)
+                .map(JComboBox.class::cast).findFirst().orElseThrow();
+            view.setSelectedItem("Find items");
+            assertTrue(plannerText(), plannerText().contains("Test sword × 5"));
+            assertTrue(plannerText().contains("Bank 4  Worn 1"));
+            for (String name : Planner.VIEWS)
+            {
+                view.setSelectedItem(name);
+                assertFalse(name, plannerText().isBlank());
+            }
+            view.setSelectedItem("Find items");
+        });
+        Path file = folder.getRoot().toPath().resolve(PlannerCache.FILE);
+        String full = Files.readString(file);
+        bankOpen = false;
+        update(InventoryID.INV, new Item(101, 2));
+        exportNow();
+        assertEquals(full, Files.readString(file));
+        SwingUtilities.invokeAndWait(() ->
+        {
+            assertTrue(plannerText(), plannerText().contains("Test sword × 5"));
+            assertTrue(find(sidebar.planner, JLabel.class).getText().startsWith("Cached"));
+            find(sidebar.planner, JComboBox.class).setSelectedItem("Latest items");
+            assertTrue(plannerText().contains("Test sword × 2"));
+            find(sidebar.planner, JComboBox.class).setSelectedItem("Find items");
+        });
+        bankOpen = history = true;
+        exportNow();
+        assertEquals(1, saved(PlannerHistory.FILE).getAsJsonArray("days").size());
+        end(GameState.HOPPING);
+        SwingUtilities.invokeAndWait(() -> assertTrue(plannerText().contains("Get started")));
+    }
+
+    @Test
+    public void failedItemPublicationKeepsPriorPlanAndReportsError() throws Exception
+    {
+        bankOpen = optedIn = true;
+        update(InventoryID.BANK, new Item(101, 4));
+        exportNow();
+        Path dir = folder.getRoot().toPath();
+        Path file = dir.resolve(PlannerCache.FILE);
+        String saved = Files.readString(file);
+        Path manifest = dir.resolve("manifest.json");
+        Files.delete(manifest);
+        Files.createDirectory(manifest);
+        update(InventoryID.BANK, new Item(101, 7));
+        exportNow();
+        assertEquals(saved, Files.readString(file));
+        SwingUtilities.invokeAndWait(() ->
+        {
+            click(sidebar, "Open planner");
+            find(sidebar.planner, JComboBox.class).setSelectedItem("Find items");
+            assertTrue(plannerText().contains("Item export failed"));
+            assertTrue(plannerText().contains("Test sword × 4"));
+        });
+        Files.delete(manifest);
+        exportNow();
+        SwingUtilities.invokeAndWait(() ->
+        {
+            assertFalse(plannerText().contains("Item export failed"));
+            assertTrue(plannerText().contains("Test sword × 7"));
+        });
+    }
+
+    @Test
+    public void restoresAfterHopWithoutExportAndRefreshesOnNextCompleteCapture() throws Exception
+    {
+        bankOpen = optedIn = true;
+        update(InventoryID.BANK, new Item(101, 9));
+        exportNow();
+        SwingUtilities.invokeAndWait(() ->
+        {
+            click(sidebar, "Open planner");
+            find(sidebar.planner, JComboBox.class).setSelectedItem("Find items");
+            assertTrue(find(sidebar.planner, JLabel.class).getText().startsWith("Current"));
+        });
+        bankOpen = false;
+        tick();
+        SwingUtilities.invokeAndWait(() -> assertTrue(find(sidebar.planner, JLabel.class).getText().startsWith("Cached")));
+        end(GameState.HOPPING);
+        clientState = GameState.LOGGED_IN;
+        int previous = reads;
+        tick();
+        assertEquals(previous, reads);
+        SwingUtilities.invokeAndWait(() ->
+        {
+            assertTrue(plannerText(), plannerText().contains("Test sword × 9"));
+            assertTrue(find(sidebar.planner, JLabel.class).getText().startsWith("Cached"));
+        });
+        JsonObject reopened = exportNow();
+        assertEquals("unknown", reopened.getAsJsonObject("datasets").getAsJsonObject("bank").get("status").getAsString());
+        SwingUtilities.invokeAndWait(() -> assertTrue(plannerText().contains("Test sword × 9")));
+        bankOpen = true;
+        update(InventoryID.BANK, new Item(101, 3));
+        exportNow();
+        SwingUtilities.invokeAndWait(() ->
+        {
+            assertTrue(plannerText().contains("Test sword × 3"));
+            assertTrue(find(sidebar.planner, JLabel.class).getText().startsWith("Current"));
+        });
+        bankEnabled = false;
+        tick();
+        SwingUtilities.invokeAndWait(() -> assertFalse(plannerText().contains("Test sword")));
+    }
+
+    private String plannerText()
+    {
+        var scroll = components(sidebar.planner).filter(javax.swing.JScrollPane.class::isInstance)
+            .map(javax.swing.JScrollPane.class::cast).findFirst().orElseThrow();
+        return ((javax.swing.JTextPane) scroll.getViewport().getView()).getText();
+    }
+
+    @Test
+    public void fullExportReadsPersonalItemsOnlyOnce() throws Exception
+    {
+        bankOpen = optedIn = true;
+        items.put(InventoryID.BANK, new Item[]{new Item(101, 4), new Item(102, 1)});
+        JsonObject data = exportNow().getAsJsonObject("datasets");
+        assertEquals(3, reads);
+        for (String key : List.of("bank", "inventory", "equipment"))
+        {
+            assertEquals(saved(key + ".json").get("items"), data.getAsJsonObject(key).get("items"));
+        }
+        bankOpen = false;
+        assertEquals("cached", bankTick().get("status").getAsString());
+        assertEquals(5, reads);
+    }
+
+    @Test
+    public void additionalRawReadingsAreOptionalAndSeparate() throws Exception
+    {
+        showOverview = true;
+        bits.put(VarbitID.EDGEVILLE_SPAWN_UNLOCKED, 1);
+        bits.put(VarbitID.WILDERNESS_SPAWN_UNLOCKED, 3);
+        bits.put(VarbitID.COLOSSAL_ESSENCE_POUCH, 19);
+        exportNow();
+        assertFalse(Files.exists(folder.getRoot().toPath().resolve("unlocks.json")));
+        assertFalse(Files.exists(folder.getRoot().toPath().resolve("storage_signals.json")));
+        unlocksEnabled = storageSignalsEnabled = true;
+        exportNow();
+        JsonObject respawn = saved("unlocks.json").getAsJsonObject("respawn");
+        assertEquals(1, respawn.get("edgeville").getAsInt());
+        assertEquals(3, respawn.get("wilderness").getAsInt());
+        JsonObject pouches = saved("storage_signals.json").getAsJsonObject("essence_pouches");
+        assertEquals(5, pouches.size());
+        assertEquals(19, pouches.get("colossal").getAsInt());
+        assertEquals(0, pouches.get("small").getAsInt());
+        assertEquals("partial", row("unlocks").get("status").getAsString());
+        assertFalse(saved("inventory.json").has("essence_pouches"));
     }
 
     @Test
@@ -1023,7 +1291,12 @@ public class HoldingsIntegrationTest
             case "inventory":
                 update(InventoryID.INV, new Item(882, i + 1));
                 break;
+            case "repeatExport":
+                plugin.requestExport();
+                break;
+            case "bankExport":
             case "bank":
+                if (action.equals("bankExport")) plugin.requestExport();
                 Item[] bank = items.get(InventoryID.BANK).clone();
                 bank[0] = new Item(1, i + 1);
                 update(InventoryID.BANK, bank);
@@ -1111,6 +1384,104 @@ public class HoldingsIntegrationTest
         end(GameState.LOGIN_SCREEN);
         drainPreview();
         assertEquals(0, reads);
+        assertEquals(0, folder.getRoot().list().length);
+    }
+
+    @Test
+    public void menuAndHealthRespectAccountAndFileBoundaries() throws Exception
+    {
+        List<String> requests = new java.util.ArrayList<>();
+        CharacterStateExporterPanel[] view = new CharacterStateExporterPanel[1];
+        CharacterStateExporterConfig config = new CharacterStateExporterConfig()
+        {
+            @Override public boolean exportBank() { return false; }
+        };
+        Path dir = folder.getRoot().toPath();
+        SwingUtilities.invokeAndWait(() ->
+        {
+            view[0] = new CharacterStateExporterPanel(() -> fail("Unexpected full export"));
+            view[0].installFileMenu(config, requests::add);
+            view[0].setAccount("Example", dir);
+            view[0].setSchedule("Manual only");
+        });
+        CharacterStateExporterPanel panel = view[0];
+        javax.swing.JMenuItem[] inventory = new javax.swing.JMenuItem[1];
+        SwingUtilities.invokeAndWait(() ->
+        {
+            var menu = panel.fileMenu(config, requests::add);
+            int files = 0;
+            for (var c : menu.getComponents())
+            {
+                if (!(c instanceof javax.swing.JMenuItem)) continue;
+                files++;
+                var item = (javax.swing.JMenuItem) c;
+                if (item.getText().equals("Inventory")) inventory[0] = item;
+                if (item.getText().equals("Bank") || item.getText().equals("Group storage"))
+                    assertFalse(item.isEnabled());
+            }
+            assertEquals(13, files);
+            inventory[0].doClick(0);
+            assertEquals(List.of("inventory"), requests);
+            panel.beginExport(Set.of("inventory", "equipment"));
+            panel.markChecked("inventory");
+            panel.finishExport();
+        });
+        SwingUtilities.invokeAndWait(() ->
+        {
+            assertTrue(label(panel, "Check file status").getToolTipText().contains("Equipment"));
+            panel.beginExport(Set.of("inventory", "equipment"), Set.of("equipment"));
+            panel.markExported("equipment");
+            panel.finishExport();
+        });
+        SwingUtilities.invokeAndWait(() ->
+        {
+            assertTrue(label(panel, "Core files checked").isVisible());
+            panel.setAccount("Other", dir.resolve("other"));
+        });
+        SwingUtilities.invokeAndWait(() ->
+        {
+            inventory[0].doClick(0);
+            assertEquals(List.of("inventory"), requests);
+            assertFalse(label(panel, "Core files checked").isVisible());
+        });
+    }
+
+    @Test
+    public void individualExportsKeepScheduleAndHoldingsIndependent() throws Exception
+    {
+        frequency = ExportFrequency.HOURLY;
+        bankOpen = optedIn = showOverview = true;
+        JsonObject capture = exportNow();
+        JsonObject character = saved("character.json");
+        now += 3500000;
+        stat(42);
+        update(InventoryID.INV, new Item(882, 4));
+        plugin.requestFile("inventory");
+        plugin.requestFile("inventory");
+        plugin.requestFile("holdings");
+        int before = reads;
+        assertEquals(capture, tick());
+        assertEquals(before + 1, reads);
+        assertEquals(4, saved("inventory.json").getAsJsonArray("items").get(0).getAsJsonObject().get("quantity").getAsInt());
+        assertEquals(character, saved("character.json"));
+        assertEquals(capture.get("capture_id"), row("holdings").get("capture_id"));
+        now += 100000;
+        assertNotEquals(capture, tick());
+        assertEquals(42, savedXp());
+    }
+
+    @Test
+    public void singleRequestCannotCrossLogoutOrEnableDisabledFile() throws Exception
+    {
+        bankEnabled = false;
+        plugin.requestFile("bank");
+        plugin.requestFile("unknown");
+        tick();
+        assertEquals(0, folder.getRoot().list().length);
+        plugin.requestFile("character");
+        end(GameState.HOPPING);
+        clientState = GameState.LOGGED_IN;
+        tick();
         assertEquals(0, folder.getRoot().list().length);
     }
 

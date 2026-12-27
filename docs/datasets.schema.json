@@ -464,6 +464,7 @@
         "exported_at": {"type": "string", "format": "date-time"},
         "kind": {"const": "unlocks"},
         "schema_version": {"const": 1},
+        "respawn": {"$ref": "#/$defs/signalMap"},
         "prayers": {"$ref": "#/$defs/signalMap"},
         "travel": {"$ref": "#/$defs/signalMap"},
         "rewards": {"$ref": "#/$defs/signalMap"},
@@ -482,6 +483,7 @@
         "kind": {"const": "storage_signals"},
         "schema_version": {"const": 1},
         "leprechaun": {"$ref": "#/$defs/signalMap"},
+        "essence_pouches": {"$ref": "#/$defs/signalMap"},
         "charges": {"$ref": "#/$defs/signalMap"}
       }
     },

@@ -11,13 +11,13 @@ enum OptionalDataset
         boolean changed(int bit, int varp, ExtraObservations observations) { return SlayerProfile.changed(bit, varp); }
         Map<String, Object> capture(Client c, ExtraObservations observations) { return SlayerProfile.capture(c); }
     },
-    UNLOCKS("unlocks", "Use Export All Data on a normal world.")
+    UNLOCKS("unlocks", "Export on a normal world. Respawn unlocks do not identify your active spawn point.")
     {
         boolean enabled(CharacterStateExporterConfig c) { return c.exportUnlocks(); }
         boolean changed(int bit, int varp, ExtraObservations observations) { return Unlocks.changed(bit, varp); }
         Map<String, Object> capture(Client c, ExtraObservations observations) { return Unlocks.capture(c); }
     },
-    STORAGE_SIGNALS("storage_signals", "Use Export All Data on a normal world.")
+    STORAGE_SIGNALS("storage_signals", "Check your tools or essence pouches, then export. Raw readings may be older.")
     {
         boolean enabled(CharacterStateExporterConfig c) { return c.exportStorageSignals(); }
         boolean changed(int bit, int varp, ExtraObservations observations) { return StorageSignals.changed(bit, varp); }

@@ -18,7 +18,7 @@ function Invoke-HoldingsPreview {
 
 Push-Location -LiteralPath $work
 try {
-    & java "-Duser.home=$work" "-Djava.io.tmpdir=$work" "-Djava.awt.headless=true" -cp $jar org.junit.runner.JUnitCore com.dzwnk.exporter.HoldingsIntegrationTest com.dzwnk.exporter.HoldingsApiTest com.dzwnk.exporter.CharacterExportRegressionTest com.dzwnk.exporter.SlayerTaskSnapshotTest
+    & java "-Duser.home=$work" "-Djava.io.tmpdir=$work" "-Djava.awt.headless=true" -cp $jar org.junit.runner.JUnitCore com.dzwnk.exporter.PlannerTest com.dzwnk.exporter.ExportPresetsTest com.dzwnk.exporter.HoldingsIntegrationTest com.dzwnk.exporter.HoldingsApiTest com.dzwnk.exporter.CharacterExportRegressionTest com.dzwnk.exporter.SlayerTaskSnapshotTest
     if ($LASTEXITCODE) { throw 'JUnit failed' }
     Invoke-HoldingsPreview benchmark
     if ($LASTEXITCODE) { throw 'Preview failed' }

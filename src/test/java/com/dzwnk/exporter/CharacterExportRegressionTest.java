@@ -19,12 +19,22 @@ import org.junit.Test;
 public class CharacterExportRegressionTest
 {
     @Test
+    public void writeHintsKeepAccountPathsPrivate()
+    {
+        String path = "example/private-folder/bank.json";
+        String locked = CharacterStateExporterPlugin.writeFailureHint(new java.nio.file.AccessDeniedException(path));
+        Assert.assertFalse(locked.contains(path));
+        Assert.assertTrue(locked.contains("locking"));
+        Assert.assertFalse(CharacterStateExporterPlugin.writeFailureHint(new java.io.IOException(path)).contains(path));
+    }
+
+    @Test
     public void settingsAreReachableInDisplayOrder() throws Exception
     {
         Class<CharacterStateExporterConfig> type = CharacterStateExporterConfig.class;
         Assert.assertEquals("characterStateExporter", type.getAnnotation(ConfigGroup.class).value());
         Map<String, List<String>> expected = Map.of(
-            "", List.of("exportFrequency", "exportOverview", "exportHoldings"),
+            "", List.of("exportFrequency", "exportOverview", "exportHoldings", "plannerHistory"),
             "progress", List.of("exportCharacter", "exportQuests", "exportDiaries", "exportCombatAchievements",
                 "exportCollectionLog", "exportSlayerTask"),
             "storage", List.of("exportBank", "exportInventory", "exportEquipment", "exportRunePouch",

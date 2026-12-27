@@ -7,6 +7,9 @@ to check login and freshness.
 * prayers contains Rigour, Augury, Preserve, Deadeye, Mystic Vigour and Zeal.
   These are PRAYER_*_UNLOCKED signals. Activating prayers is independent.
 * travel contains the CIS fairy ring, Zeah teleport and Slepe teleport flags.
+* respawn contains the raw Edgeville and Wilderness spawn unlock flags
+  from 0.9.0 onwards. These readings do not identify the active respawn
+  point. Missing fields in older files mean unknown.
 * rewards contains potion storage, Arceuus spellbook, super antifire and two
   Fossil Island mine rewards. Unlocks.java lists the exact source of each field.
 * The three groups retain raw integers. Compare 0 and 1 with the corresponding

@@ -8,14 +8,68 @@ Choose the sources you want in Character Export settings. Open any storage
 you want to include, wait for it to load and click **Export All Data**.
 Only enabled sources available to RuneLite can be refreshed.
 
-Version 0.8.0 defaults to **Manual only**. For periodic snapshots, set
+The 1.0 preview defaults to **Manual only** for new profiles. For periodic snapshots, set
 **Export frequency** to every 1, 3 or 6 hours. A manual run restarts the
 timer. Login, item changes and XP gains no longer trigger exports.
 See [how the schedule works and why it changed](docs/export-schedule.md).
 
+## Plan from an export
+
+Enable **Local holdings API** and the bank, equipment and inventory exports.
+With the bank loaded, click **Export All Data**, then **Open planner**.
+Use the [planner guide](docs/planner.md) to check goals, supplies, quests,
+diaries, gear and banked XP. The API keeps one complete plan per character
+in planner_snapshot.json. **Cached** shows its original timestamp after a
+closed-bank export or restart. **Latest items** shows new bag and gear
+readings separately. **Planner history** optionally records daily
+progress in the character folder. History and the API default to off.
+
+## Setup and presets
+
+Open **Setup & presets** in the sidebar. The guide opens automatically for
+a character with no export files until you close it. You can reopen it at
+any time. **Choose a preset** shows the options for the 13 core files.
+
+| Choice | What it saves |
+|---|---|
+| Progress only | Character, quests, diaries, combat achievements and collection log |
+| Items only | Bank, inventory, equipment, rune pouch, looting bag, potion storage, seed vault and group storage |
+| All core files | Both groups |
+| Save as custom | Remembers the current core switches in this RuneLite profile |
+| Load custom | Restores your saved selection after you confirm |
+| Undo last preset | Restores the previous switches while the plugin is running and those settings still match |
+
+Review the changes. **Back** cancels the preview. **Apply** changes the
+settings for this RuneLite profile, including other characters using it.
+**Export All Data** saves the next snapshot. Changing a preset leaves older
+files on disk and keeps your existing schedule.
+
+Presets leave Slayer task, Additional Data, Account overview, Planner history, Local holdings
+API and debug logging alone. The API only includes enabled item sources, so
+turning off the bank also removes its contents from the next item snapshot.
+
+### Restore defaults
+
+In **Setup & presets**, choose **Restore defaults…** to review the reset.
+**Back** cancels it. **Reset** restores manual timing and the 13 core
+exports in the current RuneLite profile. It switches off the API, account
+overview, planner history, Slayer task, additional data and debug logging. Existing files
+and the saved custom preset stay in place. This reset has no undo.
+
+## Export one file
+
+Under **Files & Tools**, choose **Export one file…** and select an enabled
+core source. For example, open the bank and choose **Bank** to update
+`bank.json`. The file menu is separate from the path picker. Disabled
+sources and inapplicable group storage are unavailable.
+
+This action leaves the export timer and combined item snapshot alone.
+Choose **Export All Data** to refresh `holdings.json`. See the
+[file compatibility guide](docs/file-compatibility.md) for reader behavior.
+
 ## Find a setting
 
-**Export frequency**, **Account overview** and **Local holdings API** stay at the top.
+**Export frequency**, **Account overview**, **Local holdings API** and **Planner history** stay at the top.
 Hover over a setting name for help, including which storage to open before exporting.
 Use the arrow beside a section to show or hide its settings. Collapsing a section leaves its choices active.
 
@@ -48,8 +102,8 @@ be expected when an account has no kingdom or exchange observations.
 | File | Purpose |
 |---|---|
 | [slayer_profile.json](docs/slayer-profile.md) | Points, streaks, block slots and reward settings |
-| [unlocks.json](docs/unlocks.md) | Selected prayer, travel and reward unlock signals |
-| [storage_signals.json](docs/coverage.md) | Tool leprechaun and charge readings |
+| [unlocks.json](docs/unlocks.md) | Selected prayer, travel, respawn and reward unlock signals |
+| [storage_signals.json](docs/coverage.md) | Tool leprechaun, essence pouch and charge readings |
 | [farming.json](docs/farming.md) | Visited patches, contract signals and optional time estimates |
 | [house.json](docs/observations.md) | Jewellery box and portal nexus variables |
 | [rewards.json](docs/observations.md) | Selected balances and purchases |
@@ -153,19 +207,25 @@ The schedule shows when a run started. Check individual results for success.
 **Character & Progress** and **Items & Storage** show the 13 core files.
 Hover over the time below **Export All Data** for the count of enabled, applicable core files saved or checked.
 Holdings, optional sources and the separate Slayer assignment are outside that count.
-Hover over a row for its timestamp or instructions.
+Hover over a row name or its status for a timestamp or instructions.
+If a storage row says **Previous**, open the indicated storage, wait for
+it to load and export again. An older file cannot confirm an empty bank.
 
 | Status | Meaning |
 |---|---|
 | Saved | A new file was written. |
 | Checked | The data was checked and matched the existing file. |
-| Previous | A file exists from an earlier export. It was not refreshed on this run. |
+| Previous | A file exists from an earlier export. Its most recent refresh attempt did not produce a current result. |
 | No data yet | No file has been saved. Hover for instructions if you want this source. |
 | Not applicable | Shared storage is for Group Ironman accounts only. Other accounts exclude it from the core count. |
 | Off | The source was disabled for this export. |
 | Failed | The write failed. Hover for details. |
 
-See **Additional Data** for optional observations.
+The status in **Files & Tools** summarizes the latest result for each
+enabled core file this login. Hover over **Check file status** to find
+unavailable or older files. **Core files checked** means each applicable
+source was saved or checked during this login. The files may have different
+timestamps. See **Additional Data** for optional observations.
 
 Under **Files & Tools**, use these buttons to copy a path to the clipboard.
 

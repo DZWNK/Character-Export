@@ -21,6 +21,9 @@ periodic copies can choose **Every hour**, **Every 3 hours** or **Every
   There is no catch-up run. Switching to Manual only stops scheduled runs.
 * Last run and Next use local time. Last run records the request being
   processed. Check each source for availability or write errors.
+* **Export one file** requests an enabled core file for the next ready tick.
+  Repeated requests for the same file share a run. A full export already
+  due that tick takes precedence. Only a full export updates the holdings pair.
 * Individual commands such as `::charexport quests` still request one
   enabled source. They leave the full snapshot timer alone.
 * Ending a session lets queued writes finish and can mark an existing

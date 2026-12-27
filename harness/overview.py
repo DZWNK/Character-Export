@@ -42,7 +42,12 @@ def review_extras(folder, index, keys, defaults=False):
         unavailable = doc.get("available") is False
         if unavailable != (row["status"] == "unknown"):
             raise ValueError(f"{key} availability disagrees with the overview")
+        if key == "storage_signals" and not {"small", "medium", "large", "giant", "colossal"}.issubset(
+                doc.get("essence_pouches", {})):
+            raise ValueError("Missing essence pouch readings")
         if key == "unlocks":
+            if not {"edgeville", "wilderness"}.issubset(doc.get("respawn", {})):
+                raise ValueError("Missing respawn readings")
             raw = doc["auto_weed_raw"]
             if raw in (0, 1, 2) and (doc.get("auto_weed_purchased") != (raw > 0)
                                       or doc.get("auto_weed_enabled") != (raw == 2)):

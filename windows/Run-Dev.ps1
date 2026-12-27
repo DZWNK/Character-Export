@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{64}$')][string]$Digest
 )
 $ErrorActionPreference = 'Stop'
-$root = Join-Path $env:USERPROFILE 'character-export-dev'
+$root = Join-Path $env:USERPROFILE 'character-export-dev-1.0'
 $build = Join-Path $root "builds\$Digest"
 $work = Join-Path $root "logs\$Run"
 $userHome = Join-Path $root 'home'

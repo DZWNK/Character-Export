@@ -30,7 +30,7 @@ import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
 
-@ConfigGroup("characterStateExporter")
+@ConfigGroup(ExportPresets.GROUP)
 public interface CharacterStateExporterConfig extends Config
 {
     @ConfigItem(
@@ -58,10 +58,21 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportHoldings",
         name = "Local holdings API",
-        description = "Save bank, inventory and equipment together in holdings.json for local apps. No server or upload. Open your bank before exporting.",
+        description = "Save local holdings and keep the last complete planner snapshot per character. Open your bank to refresh the plan.",
         position = 2
     )
     default boolean exportHoldings()
+    {
+        return false;
+    }
+
+    @ConfigItem(
+        keyName = "plannerHistory",
+        name = "Planner history",
+        description = "With Local holdings API, save up to 90 daily supply, XP and progress summaries per character in planner_history.json.",
+        position = 3
+    )
+    default boolean plannerHistory()
     {
         return false;
     }
@@ -273,7 +284,7 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportUnlocks",
         name = "Permanent unlocks",
-        description = "Save selected prayer, travel and reward unlocks. This covers only the unlocks RuneLite can read.",
+        description = "Save selected prayer, travel, respawn and reward unlocks. This covers only the unlocks RuneLite can read.",
         position = 1,
         section = EXTRAS
     )
@@ -285,7 +296,7 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportStorageSignals",
         name = "Storage signals",
-        description = "Save tool leprechaun and item charge readings separately from owned item totals.",
+        description = "Save tool leprechaun, essence pouch and item charge readings separately from owned item totals.",
         position = 2,
         section = EXTRAS
     )

@@ -30,6 +30,17 @@ class ReviewTest(unittest.TestCase):
         self.index["datasets"]["house"]["file_exported_at"] = "old"
         self.assertEqual(2, self.review())
 
+    def test_review_requires_new_groups_even_though_older_files_remain_readable(self):
+        for key, group in (("unlocks", "respawn"), ("storage_signals", "essence_pouches")):
+            path = self.folder / (key + ".json")
+            doc = read_json(path)
+            original = doc.pop(group)
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Missing"):
+                self.review()
+            doc[group] = original
+            path.write_text(json.dumps(doc), encoding="utf-8")
+
     def test_unknown_is_acceptable_only_if_explicit(self):
         row = self.index["datasets"]["kingdom"]
         row["status"] = "unknown"

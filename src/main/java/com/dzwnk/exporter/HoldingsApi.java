@@ -137,18 +137,25 @@ final class HoldingsApi
         }
         else if (settings.contains(BANK) && !visible)
         {
-            summary = "Open bank and export again";
+            summary = previous.containsKey(BANK) ? "Bank cached" : "Bank not observed";
         }
         else if (settings.contains(BANK) && !observed.contains(BANK))
         {
             summary = "Bank loading. Export again.";
         }
-        return new Capture(header, index, sections, summary);
+        Capture result = new Capture(header, index, sections, summary);
+        for (ContainerKind kind : observed)
+        {
+            result.observed.put(kind, next.get(kind).rows);
+        }
+        return result;
     }
 
     static final class Capture
     {
         private final String summary;
+        // Only rows observed during this capture. Never expose cached rows as current.
+        final Map<ContainerKind, List<Map<String, Object>>> observed = new EnumMap<>(ContainerKind.class);
         final Map<String, Object> manifest;
         private final Map<String, Object> holdings;
 

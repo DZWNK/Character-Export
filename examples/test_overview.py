@@ -1,8 +1,24 @@
 import unittest
-from overview import matches
+from overview import matches, optional_readings
 
 
 class OverviewTests(unittest.TestCase):
+    def test_new_readings_require_matching_files_and_preserve_raw_zero(self):
+        for key, group, name in (("storage_signals", "essence_pouches", "small"),
+                                 ("unlocks", "respawn", "edgeville")):
+            row = dict(enabled=True, status="partial", file_exported_at="now")
+            index = dict(login_id="a", login_ended=False, datasets={key: row})
+            doc = dict(login_id="a", exported_at="now", schema_version=1, kind=key)
+            self.assertEqual({}, optional_readings(index, key, doc))
+            doc[group] = {name: 0, "ignored": 3}
+            self.assertEqual({name: 0}, optional_readings(index, key, doc))
+            for changed in (dict(doc, login_id="b"), dict(doc, exported_at="old"),
+                            dict(doc, schema_version=2), dict(doc, kind="other")):
+                self.assertEqual({}, optional_readings(index, key, changed))
+            self.assertEqual({}, optional_readings(dict(index, login_ended=True), key, doc))
+            row["enabled"] = False
+            self.assertEqual({}, optional_readings(index, key, doc))
+
     def test_legacy_file_must_match_login_and_published_revision(self):
         row = dict(enabled=True, status="observed", file_exported_at="before", last_observed="now")
         index = dict(login_id="a", datasets={"inventory": row})

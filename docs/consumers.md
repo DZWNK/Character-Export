@@ -5,7 +5,23 @@ only local read access. Never upload a character directory or logs for
 diagnosis. All examples use fictional data. The plugin does not launch
 these readers.
 
-Version 0.8.0 uses [manual or scheduled snapshots](export-schedule.md). Show the observation time even during an active login.
+Versions 0.8.0, 0.9.0 and the [1.0 preview](file-compatibility.md) use [manual or scheduled snapshots](export-schedule.md). Show the observation time even during an active login.
+
+## Reading 0.9.0 files
+
+Version 1 schemas accept the earlier releases and the 1.0 preview. Presets may disable individual
+sources, so always recheck the overview before using files from disk.
+After validating each document and matching its overview revision, a
+Python reader can display these optional raw fields.
+
+```python
+edgeville = unlocks.get("respawn", {}).get("edgeville")
+colossal = storage_signals.get("essence_pouches", {}).get("colossal")
+```
+
+Keep missing readings as `None`. Neither value establishes current location
+or item ownership. The [overview example](../examples/overview.py) also
+checks the login and file timestamp before showing these groups.
 
 ## Choosing the right file
 

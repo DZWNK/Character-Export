@@ -153,6 +153,8 @@ They do not verify live interface meanings. Rebuild with
 | `prayers.preserve` | `VarbitID.PRAYER_PRESERVE_UNLOCKED` |
 | `prayers.rigour` | `VarbitID.PRAYER_RIGOUR_UNLOCKED` |
 | `prayers.zeal` | `VarbitID.PRAYER_ZEAL_UNLOCKED` |
+| `respawn.edgeville` | `VarbitID.EDGEVILLE_SPAWN_UNLOCKED` |
+| `respawn.wilderness` | `VarbitID.WILDERNESS_SPAWN_UNLOCKED` |
 | `rewards.arceuus_spellbook` | `VarbitID.ARCEUUS_SPELLBOOK_UNLOCKED` |
 | `rewards.fertile_soil` | `VarbitID.FOSSIL_MINE_UNLOCKED_ULTRAFERTILESOIL` |
 | `rewards.more_water` | `VarbitID.FOSSIL_MINE_UNLOCKED_MOREWATER` |
@@ -209,6 +211,11 @@ They do not verify live interface meanings. Rebuild with
 | `charges.wilderness_weapon_quantity` | `VarbitID.CHARGES_WILDERNESS_WEAPON_QUANTITY` |
 | `charges.xerics_talisman_quantity` | `VarbitID.CHARGES_XERICS_TALISMAN_QUANTITY` |
 | `charges.zoryas_tome_quantity` | `VarbitID.CHARGES_ZORYAS_TOME_QUANTITY` |
+| `essence_pouches.colossal` | `VarbitID.COLOSSAL_ESSENCE_POUCH` |
+| `essence_pouches.giant` | `VarbitID.GIANT_ESSENCE_POUCH` |
+| `essence_pouches.large` | `VarbitID.LARGE_ESSENCE_POUCH` |
+| `essence_pouches.medium` | `VarbitID.MEDIUM_ESSENCE_POUCH` |
+| `essence_pouches.small` | `VarbitID.SMALL_ESSENCE_POUCH` |
 | `leprechaun.bottomless_bucket_quantity` | `VarbitID.FARMING_TOOLS_BOTTOMLESS_BUCKET_QUANTITY` |
 | `leprechaun.bottomless_bucket_type` | `VarbitID.FARMING_TOOLS_BOTTOMLESS_BUCKET_TYPE` |
 | `leprechaun.buckets` | `VarbitID.FARMING_TOOLS_BUCKETS` |

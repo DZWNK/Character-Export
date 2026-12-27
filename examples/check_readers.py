@@ -32,6 +32,12 @@ def cases():
     pair = [json.loads((source / name).read_text(encoding="utf-8"))
             for name in ("manifest.json", "holdings.json")]
     yield "placeholder", pair, "1 7"
+    future = copy.deepcopy(pair)
+    for document in future:
+        document["plugin_version"] = "1.0.0-dev"
+        document["future_optional_field"] = 1
+        document["datasets"]["inventory"]["future_optional_field"] = True
+    yield "additive fields", future, "1 7"
     manifest, data = copy.deepcopy(pair)
     data["datasets"]["inventory"]["items"] = []
     yield "zero", (manifest, data), "0 0"
