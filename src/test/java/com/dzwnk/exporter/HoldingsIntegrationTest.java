@@ -883,6 +883,21 @@ public class HoldingsIntegrationTest
     }
 
     @Test
+    public void latestItemsWithoutPriorBankDoesNotClaimCachedData() throws Exception
+    {
+        optedIn = true;
+        bankOpen = false;
+        exportNow();
+        SwingUtilities.invokeAndWait(() ->
+        {
+            click(sidebar, "Open planner");
+            find(sidebar.planner, JComboBox.class).setSelectedItem("Latest items");
+            assertTrue(plannerText(), plannerText().contains("Bank not observed"));
+            assertFalse(plannerText().contains("using cached data"));
+        });
+    }
+
+    @Test
     public void plannerCachesWholePublishedPlanAndKeepsLatestItemsSeparate() throws Exception
     {
         bankOpen = optedIn = true;
@@ -895,6 +910,8 @@ public class HoldingsIntegrationTest
             click(sidebar, "Open planner");
             JComboBox<?> view = components(sidebar.planner).filter(JComboBox.class::isInstance)
                 .map(JComboBox.class::cast).findFirst().orElseThrow();
+            view.setSelectedItem("Latest items");
+            assertTrue(plannerText(), plannerText().contains("Bank observed"));
             view.setSelectedItem("Find items");
             assertTrue(plannerText(), plannerText().contains("Test sword × 5"));
             assertTrue(plannerText().contains("Bank 4  Worn 1"));
@@ -917,6 +934,7 @@ public class HoldingsIntegrationTest
             assertTrue(find(sidebar.planner, JLabel.class).getText().startsWith("Cached"));
             find(sidebar.planner, JComboBox.class).setSelectedItem("Latest items");
             assertTrue(plannerText().contains("Test sword × 2"));
+            assertTrue(plannerText(), plannerText().contains("Bank closed — using cached data"));
             find(sidebar.planner, JComboBox.class).setSelectedItem("Find items");
         });
         bankOpen = history = true;
@@ -984,7 +1002,14 @@ public class HoldingsIntegrationTest
         });
         JsonObject reopened = exportNow();
         assertEquals("unknown", reopened.getAsJsonObject("datasets").getAsJsonObject("bank").get("status").getAsString());
-        SwingUtilities.invokeAndWait(() -> assertTrue(plannerText().contains("Test sword × 9")));
+        SwingUtilities.invokeAndWait(() ->
+        {
+            assertTrue(plannerText().contains("Test sword × 9"));
+            find(sidebar.planner, JComboBox.class).setSelectedItem("Latest items");
+            assertTrue(plannerText(), plannerText().contains("Bank closed — using cached data"));
+            assertTrue(plannerText().contains("Bank in plan from "));
+            find(sidebar.planner, JComboBox.class).setSelectedItem("Find items");
+        });
         bankOpen = true;
         update(InventoryID.BANK, new Item(101, 3));
         exportNow();
@@ -1806,6 +1831,122 @@ public class HoldingsIntegrationTest
         clientState = GameState.LOGGED_IN;
         tick();
         assertEquals(0, folder.getRoot().list().length);
+    }
+
+    @Test
+    public void scheduledBankRetainsFinalEventAndTimeWithoutCreatingACompletePlan() throws Exception
+    {
+        optedIn = showOverview = true;
+        frequency = ExportFrequency.HOURLY;
+        tick();
+        bankOpen = true;
+        itemEvent(InventoryID.BANK, new Item(101, 4));
+        Item[] finalItems = {new Item(101, 7)};
+        itemEvent(InventoryID.BANK, finalItems);
+        java.time.Instant beforeClose = java.time.Instant.now();
+        bankOpen = false;
+        finalItems[0] = new Item(101, 99);
+        itemEvent(InventoryID.BANK);
+        now += frequency.intervalMillis - 1;
+        assertNull(tick());
+        Path dir = folder.getRoot().toPath();
+        assertFalse(Files.exists(dir.resolve("bank.json")));
+        now++;
+        JsonObject bank = tick().getAsJsonObject("datasets").getAsJsonObject("bank");
+        assertEquals("cached", bank.get("status").getAsString());
+        assertEquals(7, bank.getAsJsonArray("items").get(0).getAsJsonObject().get("quantity").getAsInt());
+        assertEquals(7, quantity("bank.json"));
+        JsonObject file = saved("bank.json");
+        assertEquals("scheduled", file.get("reason").getAsString());
+        java.time.Instant changed = java.time.OffsetDateTime.parse(file.get("exported_at").getAsString()).toInstant();
+        assertFalse(changed.isAfter(beforeClose));
+        assertEquals(changed.toString(), bank.get("last_changed").getAsString());
+        assertEquals("cached", row("bank").get("status").getAsString());
+        assertFalse(Files.exists(dir.resolve(PlannerCache.FILE)));
+        now += frequency.intervalMillis;
+        assertEquals(bank, tick().getAsJsonObject("datasets").getAsJsonObject("bank"));
+        assertEquals(file, saved("bank.json"));
+    }
+
+    @Test
+    public void scheduledTransferKeepsPriorPlanAndHandlesLoadingAndReopening() throws Exception
+    {
+        frequency = ExportFrequency.SIX_HOURS;
+        bankOpen = optedIn = showOverview = true;
+        update(InventoryID.BANK, new Item(101, 9));
+        exportNow();
+        Path file = folder.getRoot().toPath().resolve(PlannerCache.FILE);
+        String original = Files.readString(file);
+        itemEvent(InventoryID.BANK, new Item(101, 6));
+        update(InventoryID.INV, new Item(101, 3));
+        bankOpen = false;
+        tick();
+        bankOpen = true;
+        ItemContainer source = sources.remove(InventoryID.BANK);
+        now += frequency.intervalMillis;
+        JsonObject cached = tick().getAsJsonObject("datasets").getAsJsonObject("bank");
+        assertEquals("cached", cached.get("status").getAsString());
+        assertEquals(6, quantity("bank.json"));
+        assertEquals(3, quantity("inventory.json"));
+        assertEquals(original, Files.readString(file));
+        sources.put(InventoryID.BANK, source);
+        JsonObject fresh = exportNow().getAsJsonObject("datasets").getAsJsonObject("bank");
+        assertEquals("observed", fresh.get("status").getAsString());
+        assertEquals(cached.get("last_changed"), fresh.get("last_changed"));
+        assertNotEquals(original, Files.readString(file));
+        bankOpen = false;
+        now += frequency.intervalMillis;
+        JsonObject closed = tick().getAsJsonObject("datasets").getAsJsonObject("bank");
+        assertEquals(fresh.get("last_observed"), closed.get("last_observed"));
+        assertEquals(fresh.get("last_changed"), closed.get("last_changed"));
+    }
+
+    @Test
+    public void scheduledBankReadsOnOpenWithoutApiAndSkipsPin() throws Exception
+    {
+        frequency = ExportFrequency.THREE_HOURS;
+        bankOpen = pinVisible = true;
+        itemEvent(InventoryID.BANK, new Item(101, 1));
+        tick();
+        now += frequency.intervalMillis;
+        tick();
+        assertFalse(Files.exists(folder.getRoot().toPath().resolve("bank.json")));
+        pinVisible = false;
+        update(InventoryID.BANK, new Item(101, 8));
+        tick();
+        bankOpen = false;
+        now += frequency.intervalMillis;
+        tick();
+        assertEquals(8, quantity("bank.json"));
+    }
+
+    @Test
+    public void scheduledBankDropsUnpublishedReadingsOnDisableModeChangeAndHop() throws Exception
+    {
+        frequency = ExportFrequency.SIX_HOURS;
+        optedIn = true;
+        for (int reset = 0; reset < 3; reset++)
+        {
+            bankOpen = true;
+            tick();
+            itemEvent(InventoryID.BANK, new Item(101, 3));
+            bankOpen = false;
+            if (reset == 0) bankEnabled = false;
+            if (reset == 1) frequency = ExportFrequency.MANUAL;
+            if (reset == 2)
+            {
+                end(GameState.HOPPING);
+                clientState = GameState.LOGGED_IN;
+            }
+            tick();
+            bankEnabled = true;
+            frequency = ExportFrequency.SIX_HOURS;
+            tick();
+            now += frequency.intervalMillis;
+            JsonObject bank = tick().getAsJsonObject("datasets").getAsJsonObject("bank");
+            assertEquals("unknown", bank.get("status").getAsString());
+            assertFalse(Files.exists(folder.getRoot().toPath().resolve("bank.json")));
+        }
     }
 
     @Test

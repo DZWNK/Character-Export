@@ -35,6 +35,22 @@ and 0.9 previews still work. Check **Export frequency** when upgrading.
   mark a previous plan cached. Refresh the planner, API pair and history
   with **Export All Data**. Auto never starts a recurring full export.
 
+### Bank visits between scheduled exports
+
+With a 1, 3 or 6 hour schedule and bank export enabled, the plugin remembers the
+loaded bank and subsequent visible changes in memory for this login. Opening the
+bank past the PIN is enough. Changes replace the previous reading without
+writing a file on each event. The next export can save that reading even if the
+bank is closed or still loading. For this reading, `bank.json` uses the time
+the current slot contents were first seen in `exported_at`.
+
+The optional holdings files mark an earlier reading **cached**. A new complete
+plan still needs the loaded bank, inventory and equipment together. This keeps
+a transfer from being counted twice. Manual only does not collect bank changes
+between requests. Leaving scheduled mode, disabling bank export or ending the
+login discards the unpublished reading. Export before hopping or logging out
+to keep a change that has not reached the next interval.
+
 ## What counts as a run
 
 * The sidebar button and `::charexport all` request the next ready game

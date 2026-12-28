@@ -36,7 +36,7 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportFrequency",
         name = "Export frequency",
-        description = "Auto updates the original nine files on changes. Use Export All Data for the planner and other files. Manual and hourly modes turn off change updates.",
+        description = "Auto updates the original nine files on changes. Use Export All Data for the planner and other files. Hourly schedules remember bank changes until export. Manual only waits for your request.",
         position = 0
     )
     default ExportFrequency exportFrequency()

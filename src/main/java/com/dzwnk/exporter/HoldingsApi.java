@@ -82,6 +82,12 @@ final class HoldingsApi
         }
     }
 
+    // A prior bank reading may populate cached holdings, never the current planner observation.
+    void rememberBank(Item[] items, List<Map<String, Object>> rows, Instant changed, Instant seen)
+    {
+        previous.put(BANK, new Observation(items, rows, changed, seen));
+    }
+
     Capture capture(String version, Instant now, EnumSet<ContainerKind> settings, boolean visible,
         Function<ContainerKind, Item[]> read, BiFunction<ContainerKind, Item[], List<Map<String, Object>>> convert)
     {

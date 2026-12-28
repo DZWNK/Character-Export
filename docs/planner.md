@@ -31,7 +31,7 @@ An individual file export leaves both views alone. A real publication failure sh
 | Gear | Compare owned candidates for melee strength, ranged strength, magic attack or Prayer. | Maximizes a single positive bonus per slot. Checks two-handed versus weapon plus shield. RuneLite item stats may be unavailable. Does not check equip gates, sets, ammo compatibility, charges or DPS. |
 | Bank insights | Check spare tools, gated XP, stacks split with the seed vault and up to five duplicate bank items by gross alchemy value. | High alchemy assumes standard spells and loose runes. Values exclude rune costs. Review items manually. |
 | Find items | Search all observed names and see the first 50 matching rows. | Canonical names combine variants. Vault rows appear separately when observed. Other storage, pouches, group items and placeholders contribute nothing to personal totals. |
-| Latest items | Check inventory and equipment from the latest full export this login. | A missing source shows as unobserved. No bank quantities are added. |
+| Latest items | Check inventory and equipment from the latest full export this login. | With the bank closed, a cached plan shows its original bank capture time. Without a complete plan, the bank shows as unobserved. No bank quantities are added. |
 | Supplies | Estimate days remaining for declining supplies. | Needs three daily samples spanning 48 hours. Net decline across up to eight samples includes transfers, restocks and normal consumption. |
 | History | Compare XP, quest points, diary tiers and selected supplies with the oldest retained sample. | Only compares fields present at both endpoints. |
 

@@ -220,7 +220,14 @@ final class PlannerPanel extends JPanel
     {
         if (latest == null) return "Use Export All Data to read available items this login.";
         StringBuilder out = new StringBuilder("# Last full export\n").append(CLOCK.format(latest.time))
-            .append(latest.bankObserved ? "\nBank observed" : "\nBank not observed");
+            .append("\n");
+        if (latest.bankObserved) out.append("Bank observed");
+        else if (latest.bankClosed && plan != null && plan.complete && plan.standard)
+        {
+            out.append("Bank closed — using cached data")
+                .append("\nBank in plan from ").append(CLOCK.format(plan.time));
+        }
+        else out.append("Bank not observed");
         appendItems(out, "Inventory", latest.bagObserved, stock -> stock.bag);
         appendItems(out, "Equipment", latest.wornObserved, stock -> stock.worn);
         return out.toString();

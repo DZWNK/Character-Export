@@ -7,6 +7,7 @@ below. Version 1.0 restores automatic updates for the original nine
 files by default. Explicit manual and hourly settings remain available.
 See the [reader migration guide](docs/consumers.md).
 
+* Remembers visible bank changes between scheduled exports for the current login. Closed-bank exports preserve the change time and mark holdings cached. Latest items shows the retained plan time when available.
 * Adds custom trip lists and goals, snapshot comparisons, more storage locations, file health and a preview for copying selected data inside the planner.
 * Adds optional name and world masking and writes compact JSON. Existing files keep their formatting until replaced.
 * Adds reusable Python, JavaScript, C++ and Rust readers and interactive examples in the offline viewer.

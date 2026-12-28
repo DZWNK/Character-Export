@@ -60,7 +60,9 @@ Read `datasets.bank`, `datasets.inventory` and `datasets.equipment` individually
 For observed and cached sections, `last_observed` is the last successful read and
 `last_changed` is when this API first saw the current raw slot contents in this login.
 Neither establishes the exact time of the player's action. The bank must be visible
-for a new observation. Cached rows do not advance their timestamps. Only observed
+for a new observation. Scheduled modes can record visible bank changes between captures.
+A new reading can therefore appear as cached at the next export. Reusing
+a reading without a new observation leaves its timestamps unchanged. Only observed
 and cached sections in holdings.json contain `items`.
 
 - `slot` is zero-based. Gaps and omitted fillers are normal.

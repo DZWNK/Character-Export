@@ -23,6 +23,7 @@ final class PlannerSnapshot
     transient boolean bagObserved;
     transient boolean wornObserved;
     transient boolean bankObserved;
+    transient boolean bankClosed;
     transient boolean memoryOnly;
     final Map<String, Integer> levels = new TreeMap<>();
     final Map<String, Integer> xp = new TreeMap<>();

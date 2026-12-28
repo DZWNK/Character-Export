@@ -615,6 +615,10 @@ public class CharacterStateExporterPlugin extends Plugin
     private boolean itemsChangedSinceCapture;
     private enum BankView { CLOSED, LOADING, EMPTY, LOADED }
     private BankView bankView = BankView.CLOSED;
+    // Client-thread only. A scheduled run may occur long after the bank closes.
+    private LegacyUpdates.Reading scheduledBank;
+    private Instant bankLastSeen;
+
     private int emptyBankTicks;
     private boolean bankContainerSeen;
     private HoldingsApi holdings;
@@ -818,6 +822,21 @@ public class CharacterStateExporterPlugin extends Plugin
         if (scheduleStatus == null) panel.setGroupIronman(isGroupIronmanAccount());
         BankView previousBank = bankView;
         observeBankView();
+        if (!trackingBank())
+        {
+            scheduledBank = null;
+            bankLastSeen = null;
+        }
+        else if (scheduledBank == null || bankView != previousBank)
+        {
+            // Capture an already loaded bank even if there is no change event.
+            if (bankView == BankView.EMPTY) rememberBank(new Item[0]);
+            if (bankView == BankView.LOADED)
+            {
+                ItemContainer bank = client.getItemContainer(InventoryID.BANK);
+                if (bank != null) rememberBank(bank.getItems());
+            }
+        }
         boolean automatic = config.exportFrequency() == ExportFrequency.AUTOMATIC;
         if (!automatic)
         {
@@ -875,7 +894,15 @@ public class CharacterStateExporterPlugin extends Plugin
     @Subscribe
     public void onItemContainerChanged(ItemContainerChanged event)
     {
-        if (event.getItemContainer() == null || !automaticLogin()) return;
+        if (event.getItemContainer() == null) return;
+        if (event.getContainerId() == InventoryID.BANK && trackingBank()
+            && client.getGameState() == GameState.LOGGED_IN && accountOutputDir != null
+            && samePlayer() && bankVisible())
+        {
+            rememberBank(event.getItemContainer().getItems());
+            return;
+        }
+        if (!automaticLogin()) return;
         for (ContainerKind kind : LegacyUpdates.ITEMS)
         {
             if (kind.getInventoryId() != event.getContainerId() || !kind.isEnabled(config)) continue;
@@ -1174,6 +1201,21 @@ public class CharacterStateExporterPlugin extends Plugin
             && bankCounter(InterfaceID.Bankmain.CAPACITY).matches("[1-9][0-9]*");
     }
 
+    private boolean trackingBank()
+    {
+        return config.exportFrequency().intervalMillis > 0 && config.exportBank();
+    }
+
+    private void rememberBank(Item[] items)
+    {
+        if (items == null) return;
+        if (scheduledBank == null || !Arrays.equals(scheduledBank.items, items))
+        {
+            scheduledBank = new LegacyUpdates.Reading(items);
+        }
+        bankLastSeen = Instant.now();
+    }
+
     private void observeBankView()
     {
         BankView next = BankView.CLOSED;
@@ -1238,8 +1280,20 @@ public class CharacterStateExporterPlugin extends Plugin
         EnumSet<ContainerKind> enabled = EnumSet.of(ContainerKind.BANK, ContainerKind.INVENTORY, ContainerKind.EQUIPMENT);
         enabled.removeIf(kind -> !kind.isEnabled(config));
         boolean visible = enabled.contains(ContainerKind.BANK) && bankView != BankView.CLOSED;
-        HoldingsApi.Capture capture = api.capture(PLUGIN_VERSION, Instant.now(), enabled, visible,
-            kind -> snapshots.containsKey(kind) ? snapshots.get(kind).raw : null,
+        Instant capturedAt = Instant.now();
+        ContainerSnapshot bank = snapshots.get(ContainerKind.BANK);
+        if (trackingBank() && bank != null && scheduledBank != null)
+        {
+            if (visible && bankView != BankView.LOADING) bankLastSeen = capturedAt;
+            api.rememberBank(bank.raw, bank.rows, OffsetDateTime.parse(scheduledBank.at).toInstant(), bankLastSeen);
+        }
+        HoldingsApi.Capture capture = api.capture(PLUGIN_VERSION, capturedAt, enabled, visible,
+            kind ->
+            {
+                if (kind == ContainerKind.BANK && bankView == BankView.LOADING) return null;
+                ContainerSnapshot source = snapshots.get(kind);
+                return source == null ? null : source.raw;
+            },
             (kind, raw) -> snapshots.get(kind).rows);
         long generation = plannerGeneration;
         long session = bankSession;
@@ -1248,6 +1302,7 @@ public class CharacterStateExporterPlugin extends Plugin
         try
         {
             snapshot.load(capture, itemManager);
+            snapshot.bankClosed = enabled.contains(ContainerKind.BANK) && bankView == BankView.CLOSED;
             if (snapshot.bankObserved) snapshot.details.tabs(client, snapshots.get(ContainerKind.BANK).rows);
             if (config.exportStorageSignals())
             {
@@ -2521,7 +2576,12 @@ public class CharacterStateExporterPlugin extends Plugin
 
         if (kind == ContainerKind.BANK)
         {
-            if (!bankVisible())
+            boolean visible = bankVisible();
+            if ((!visible || bankView == BankView.LOADING) && trackingBank() && scheduledBank != null)
+            {
+                return writeContainer(kind, reason, scheduledBank.items, scheduledBank.at);
+            }
+            if (!visible)
             {
                 if (manualPanelRequest) panel.markUnavailable("bank", "Open first", containerUnavailableMessage(kind));
                 return null;
@@ -2619,6 +2679,11 @@ public class CharacterStateExporterPlugin extends Plugin
     private ContainerSnapshot writeContainer(ContainerKind kind, String reason, Item[] containerItems)
     {
         legacy.supersede(kind);
+        if (kind == ContainerKind.BANK && trackingBank())
+        {
+            rememberBank(containerItems);
+            return writeContainer(kind, reason, containerItems, scheduledBank.at);
+        }
         return writeContainer(kind, reason, containerItems, null);
     }
 
@@ -2971,6 +3036,8 @@ public class CharacterStateExporterPlugin extends Plugin
         invalidatePlanner();
         legacy.clear();
         schedule = new ExportSchedule();
+        scheduledBank = null;
+        bankLastSeen = null;
         manualRequested = false;
         selectedFiles.clear();
         farmingChanged = false;

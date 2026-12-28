@@ -21,6 +21,9 @@ Disk writes and dashboard refreshes can take longer.
 **Export All Data** saves a full snapshot in any mode. Use it for the
 planner, the holdings API and additional files. If you choose **Manual
 only** or a 1, 3 or 6 hour schedule, automatic change updates stop.
+Scheduled modes remember visible bank changes until the next export in
+the same login, even if the bank closes. Cached bank data keeps its change
+time and stays separate from a fresh planner snapshot.
 Existing saved frequency choices remain in effect. Check [timing and
 limits](docs/export-schedule.md) and the [reader guide](docs/consumers.md).
 
