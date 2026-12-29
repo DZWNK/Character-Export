@@ -10,8 +10,8 @@ def report(root):
         raise ValueError("No snapshots. Run previewBenchmark first.")
     sizes = {p.name: p.stat().st_size for p in files}
     return {"files": len(sizes), "bytes": sum(sizes.values()), "bank": sizes.get("bank.json"),
-            "combined_items": sizes.get("holdings.json"), "planner": sizes.get("planner_snapshot.json"),
-            "history": sizes.get("planner_history.json"), "overview": sizes.get("account_overview.json")}
+            "combined_items": sizes.get("holdings.json"),
+            "overview": sizes.get("account_overview.json")}
 
 
 def benchmark():

@@ -81,7 +81,6 @@ public class HoldingsIntegrationTest
     private String capacity = "";
     private ExportFrequency frequency = ExportFrequency.MANUAL;
     private boolean optedIn;
-    private boolean history;
     private CharacterStateExporterPanel sidebar;
     private boolean distinctItems;
     private boolean mask;
@@ -101,6 +100,11 @@ public class HoldingsIntegrationTest
     private boolean profileEnabled;
     private final Map<Integer, Integer> bits = new HashMap<>();
     private final Map<Integer, Integer> varps = new HashMap<>();
+    private boolean pouchEnabled;
+    private int pouchReads;
+    private int questReads;
+    private int diaryReads;
+    private int combatReads;
     private int questState = 1;
     private long now = 10000;
     private boolean showOverview;
@@ -151,15 +155,19 @@ public class HoldingsIntegrationTest
                 case "getTopLevelWorldView": return stub(net.runelite.api.WorldView.class, (name, params) -> instance);
                 case "getItemContainer": return sources.get(args[0]);
                 case "getStructComposition": return null;
-                case "getEnum": return stub(net.runelite.api.EnumComposition.class, (name, params) -> 0);
+                case "getEnum":
+                    pouchReads++;
+                    return stub(net.runelite.api.EnumComposition.class, (name, params) -> 100 + (int) params[0]);
                 case "runScript": return null;
-                case "getIntStack": return new int[]{questState};
+                case "getIntStack": questReads++; return new int[]{questState};
                 case "getVarpValue": return varps.getOrDefault(args[0], 0);
                 case "getWorld": return 301;
                 case "getWorldType": return java.util.EnumSet.noneOf(net.runelite.api.WorldType.class);
                 case "getBoostedSkillLevel": return 1;
                 case "getSkillExperience": return xp;
                 case "getVarbitValue":
+                    if ((int) args[0] == VarbitID.ARDOUGNE_DIARY_EASY_COMPLETE) diaryReads++;
+                    if ((int) args[0] == 12863) combatReads++;
                     assertEquals("No varbit access during startup", GameState.LOGGED_IN, clientState);
                     return bits.getOrDefault(args[0], 0);
                 case "getRealSkillLevel": return 1;
@@ -191,9 +199,8 @@ public class HoldingsIntegrationTest
             @Override public boolean exportSlayerProfile() { return profileEnabled; }
             @Override public boolean exportOverview() { return showOverview; }
             @Override public boolean exportHoldings() { return optedIn; }
-            @Override public boolean plannerHistory() { return history; }
             @Override public boolean exportBank() { return bankEnabled; }
-            @Override public boolean exportRunePouch() { return false; }
+            @Override public boolean exportRunePouch() { return pouchEnabled; }
         });
         set("currentAccountName", playerName);
         set("accountOutputDir", folder.getRoot().toPath());
@@ -541,39 +548,6 @@ public class HoldingsIntegrationTest
     }
 
     @Test
-    public void plannerReplacesMenuAndUsesRemainingHeight() throws Exception
-    {
-        CharacterStateExporterPanel panel = sidebar;
-        SwingUtilities.invokeAndWait(() ->
-        {
-            var menu = find(panel, javax.swing.JScrollPane.class);
-            var results = components(panel.planner).filter(javax.swing.JScrollPane.class::isInstance)
-                .map(javax.swing.JScrollPane.class::cast).findFirst().orElseThrow();
-            click(panel, "Items & Storage");
-            panel.setSize(242, 520);
-            layoutTree(panel);
-            assertTrue(menu.isVisible());
-            assertTrue(menu.getVerticalScrollBar().isVisible());
-            assertFalse(panel.planner.isVisible());
-            click(panel, "Open planner");
-            layoutTree(panel);
-            assertFalse(menu.isVisible());
-            assertTrue(panel.planner.isVisible());
-            int small = results.getHeight();
-            assertTrue(small > 200);
-            panel.setSize(242, 1200);
-            layoutTree(panel);
-            assertEquals(small + 680, results.getHeight());
-            click(panel, "Back to exports");
-            assertFalse(panel.planner.isVisible());
-            assertTrue(menu.isVisible());
-            assertFalse(components(panel).filter(JToggleButton.class::isInstance)
-                .map(JToggleButton.class::cast).filter(b -> "Items & Storage".equals(b.getActionCommand()))
-                .findFirst().orElseThrow().isSelected());
-        });
-    }
-
-    @Test
     public void tallSidebarKeepsExpandedSectionsAtTheirNaturalHeight() throws Exception
     {
         SwingUtilities.invokeAndWait(() ->
@@ -880,154 +854,6 @@ public class HoldingsIntegrationTest
         assertEquals("observed", bankTick().get("status").getAsString());
         assertTrue(row("character").get("enabled").getAsBoolean());
         assertFalse(row("rune_pouch").get("enabled").getAsBoolean());
-    }
-
-    @Test
-    public void latestItemsWithoutPriorBankDoesNotClaimCachedData() throws Exception
-    {
-        optedIn = true;
-        bankOpen = false;
-        exportNow();
-        SwingUtilities.invokeAndWait(() ->
-        {
-            click(sidebar, "Open planner");
-            find(sidebar.planner, JComboBox.class).setSelectedItem("Latest items");
-            assertTrue(plannerText(), plannerText().contains("Bank not observed"));
-            assertFalse(plannerText().contains("using cached data"));
-        });
-    }
-
-    @Test
-    public void plannerCachesWholePublishedPlanAndKeepsLatestItemsSeparate() throws Exception
-    {
-        bankOpen = optedIn = true;
-        update(InventoryID.BANK, new Item(101, 4), new Item(102, 1));
-        update(InventoryID.WORN, new Item(101, 1));
-        exportNow();
-        assertFalse(Files.exists(folder.getRoot().toPath().resolve(PlannerHistory.FILE)));
-        SwingUtilities.invokeAndWait(() ->
-        {
-            click(sidebar, "Open planner");
-            JComboBox<?> view = components(sidebar.planner).filter(JComboBox.class::isInstance)
-                .map(JComboBox.class::cast).findFirst().orElseThrow();
-            view.setSelectedItem("Latest items");
-            assertTrue(plannerText(), plannerText().contains("Bank observed"));
-            view.setSelectedItem("Find items");
-            assertTrue(plannerText(), plannerText().contains("Test sword × 5"));
-            assertTrue(plannerText().contains("Bank 4  Worn 1"));
-            for (String name : Planner.VIEWS)
-            {
-                view.setSelectedItem(name);
-                assertFalse(name, plannerText().isBlank());
-            }
-            view.setSelectedItem("Find items");
-        });
-        Path file = folder.getRoot().toPath().resolve(PlannerCache.FILE);
-        String full = Files.readString(file);
-        bankOpen = false;
-        update(InventoryID.INV, new Item(101, 2));
-        exportNow();
-        assertEquals(full, Files.readString(file));
-        SwingUtilities.invokeAndWait(() ->
-        {
-            assertTrue(plannerText(), plannerText().contains("Test sword × 5"));
-            assertTrue(find(sidebar.planner, JLabel.class).getText().startsWith("Cached"));
-            find(sidebar.planner, JComboBox.class).setSelectedItem("Latest items");
-            assertTrue(plannerText().contains("Test sword × 2"));
-            assertTrue(plannerText(), plannerText().contains("Bank closed — using cached data"));
-            find(sidebar.planner, JComboBox.class).setSelectedItem("Find items");
-        });
-        bankOpen = history = true;
-        exportNow();
-        assertEquals(1, saved(PlannerHistory.FILE).getAsJsonArray("days").size());
-        end(GameState.HOPPING);
-        SwingUtilities.invokeAndWait(() -> assertTrue(plannerText().contains("Get started")));
-    }
-
-    @Test
-    public void failedItemPublicationKeepsPriorPlanAndReportsError() throws Exception
-    {
-        bankOpen = optedIn = true;
-        update(InventoryID.BANK, new Item(101, 4));
-        exportNow();
-        Path dir = folder.getRoot().toPath();
-        Path file = dir.resolve(PlannerCache.FILE);
-        String saved = Files.readString(file);
-        Path manifest = dir.resolve("manifest.json");
-        Files.delete(manifest);
-        Files.createDirectory(manifest);
-        update(InventoryID.BANK, new Item(101, 7));
-        exportNow();
-        assertEquals(saved, Files.readString(file));
-        SwingUtilities.invokeAndWait(() ->
-        {
-            click(sidebar, "Open planner");
-            find(sidebar.planner, JComboBox.class).setSelectedItem("Find items");
-            assertTrue(plannerText().contains("Item export failed"));
-            assertTrue(plannerText().contains("Test sword × 4"));
-        });
-        Files.delete(manifest);
-        exportNow();
-        SwingUtilities.invokeAndWait(() ->
-        {
-            assertFalse(plannerText().contains("Item export failed"));
-            assertTrue(plannerText().contains("Test sword × 7"));
-        });
-    }
-
-    @Test
-    public void restoresAfterHopWithoutExportAndRefreshesOnNextCompleteCapture() throws Exception
-    {
-        bankOpen = optedIn = true;
-        update(InventoryID.BANK, new Item(101, 9));
-        exportNow();
-        SwingUtilities.invokeAndWait(() ->
-        {
-            click(sidebar, "Open planner");
-            find(sidebar.planner, JComboBox.class).setSelectedItem("Find items");
-            assertTrue(find(sidebar.planner, JLabel.class).getText().startsWith("Current"));
-        });
-        bankOpen = false;
-        tick();
-        SwingUtilities.invokeAndWait(() -> assertTrue(find(sidebar.planner, JLabel.class).getText().startsWith("Cached")));
-        end(GameState.HOPPING);
-        clientState = GameState.LOGGED_IN;
-        int previous = reads;
-        tick();
-        assertEquals(previous, reads);
-        SwingUtilities.invokeAndWait(() ->
-        {
-            assertTrue(plannerText(), plannerText().contains("Test sword × 9"));
-            assertTrue(find(sidebar.planner, JLabel.class).getText().startsWith("Cached"));
-        });
-        JsonObject reopened = exportNow();
-        assertEquals("unknown", reopened.getAsJsonObject("datasets").getAsJsonObject("bank").get("status").getAsString());
-        SwingUtilities.invokeAndWait(() ->
-        {
-            assertTrue(plannerText().contains("Test sword × 9"));
-            find(sidebar.planner, JComboBox.class).setSelectedItem("Latest items");
-            assertTrue(plannerText(), plannerText().contains("Bank closed — using cached data"));
-            assertTrue(plannerText().contains("Bank in plan from "));
-            find(sidebar.planner, JComboBox.class).setSelectedItem("Find items");
-        });
-        bankOpen = true;
-        update(InventoryID.BANK, new Item(101, 3));
-        exportNow();
-        SwingUtilities.invokeAndWait(() ->
-        {
-            assertTrue(plannerText().contains("Test sword × 3"));
-            assertTrue(find(sidebar.planner, JLabel.class).getText().startsWith("Current"));
-        });
-        bankEnabled = false;
-        tick();
-        SwingUtilities.invokeAndWait(() -> assertFalse(plannerText().contains("Test sword")));
-    }
-
-    private String plannerText()
-    {
-        var scroll = components(sidebar.planner).filter(javax.swing.JScrollPane.class::isInstance)
-            .map(javax.swing.JScrollPane.class::cast).findFirst().orElseThrow();
-        return ((javax.swing.JTextPane) scroll.getViewport().getView()).getText();
     }
 
     @Test
@@ -1425,11 +1251,194 @@ public class HoldingsIntegrationTest
     }
 
     @Test
-    public void originalFilesFollowEventsWithoutRunningPlanner() throws Exception
+    public void autoReasonsFollowTheSourceThroughTheProgressDelay() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        pouchEnabled = true;
+        tick();
+        for (String key : List.of("character", "quests", "diaries", "combat_achievements",
+            "inventory", "equipment", "rune_pouch"))
+        {
+            assertEquals(key, "initial_game_tick", saved(key + ".json").get("reason").getAsString());
+        }
+
+        bankOpen = true;
+        update(InventoryID.BANK, new Item(101, 4));
+        varps.put(VarPlayerID.QP, 12);
+        questState = 2;
+        changed(-1, VarPlayerID.QP);
+        for (int i = 0; i < 5; i++) tick();
+        assertEquals("bank_opened", saved("bank.json").get("reason").getAsString());
+        assertEquals("quest_points_changed", saved("character.json").get("reason").getAsString());
+        assertEquals("quest_points_changed", saved("quests.json").get("reason").getAsString());
+
+        xpEvent(42);
+        itemEvent(InventoryID.INV, new Item(101, 8));
+        for (int i = 0; i < 5; i++) tick();
+        assertEquals("item_container_changed", saved("inventory.json").get("reason").getAsString());
+        JsonObject character = saved("character.json");
+        assertEquals("stat_changed", character.get("reason").getAsString());
+        assertEquals(42, savedXp());
+        changed(-1, VarPlayerID.QP);
+        for (int i = 0; i < 5; i++) tick();
+        assertEquals("A different trigger alone must not rewrite the file", character, saved("character.json"));
+    }
+
+    @Test
+    public void individualPouchRequestSupersedesAutoWithoutLosingTheNextChange() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        pouchEnabled = true;
+        tick();
+        bits.put(VarbitID.RUNE_POUCH_TYPE_1, 1);
+        bits.put(VarbitID.RUNE_POUCH_QUANTITY_1, 19);
+        changed(VarbitID.RUNE_POUCH_QUANTITY_1, -1);
+        plugin.requestFile("rune_pouch");
+        plugin.requestFile("rune_pouch");
+        itemEvent(InventoryID.INV, new Item(101, 5));
+        tick();
+        assertEquals(2, pouchReads);
+        assertEquals(19, quantity("rune_pouch.json"));
+        assertEquals("manual_panel_single", saved("rune_pouch.json").get("reason").getAsString());
+        assertEquals(5, quantity("inventory.json"));
+
+        bits.put(VarbitID.RUNE_POUCH_QUANTITY_1, 18);
+        changed(VarbitID.RUNE_POUCH_QUANTITY_1, -1);
+        tick();
+        assertEquals(3, pouchReads);
+        assertEquals(18, quantity("rune_pouch.json"));
+        assertEquals("varbit_changed", saved("rune_pouch.json").get("reason").getAsString());
+    }
+
+    @Test
+    public void firstTickSingleRequestDoesNotRepeatOrDelayOtherSources() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        pouchEnabled = true;
+        plugin.requestFile("rune_pouch");
+        plugin.requestFile("quests");
+        tick();
+        assertEquals(1, pouchReads);
+        assertEquals(net.runelite.api.Quest.values().length, questReads);
+        assertEquals(1, diaryReads);
+        assertEquals(0, savedXp());
+    }
+
+    @Test
+    public void pouchChangesCoalesceAndBypassProgressDelay() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        pouchEnabled = true;
+        tick();
+        assertEquals(0, saved("rune_pouch.json").get("item_count").getAsInt());
+        assertEquals(1, pouchReads);
+        bits.put(VarbitID.RUNE_POUCH_TYPE_6, 1);
+        changed(VarbitID.RUNE_POUCH_TYPE_6, -1);
+        bits.put(VarbitID.RUNE_POUCH_QUANTITY_6, 20);
+        changed(VarbitID.RUNE_POUCH_QUANTITY_6, -1);
+        tick();
+        assertEquals(2, pouchReads);
+        assertEquals(20, quantity("rune_pouch.json"));
+        bits.put(VarbitID.RUNE_POUCH_QUANTITY_6, 19);
+        changed(VarbitID.RUNE_POUCH_QUANTITY_6, -1);
+        tick();
+        assertEquals(19, quantity("rune_pouch.json"));
+        bits.put(VarbitID.RUNE_POUCH_TYPE_6, 0);
+        changed(VarbitID.RUNE_POUCH_TYPE_6, -1);
+        tick();
+        assertEquals(0, saved("rune_pouch.json").get("item_count").getAsInt());
+        pouchEnabled = false;
+        changed(VarbitID.RUNE_POUCH_TYPE_1, -1);
+        tick();
+        assertEquals(4, pouchReads);
+        pouchEnabled = true;
+        tick();
+        assertEquals(5, pouchReads);
+    }
+
+    @Test
+    public void variableEventsOnlyReadAffectedSources() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        pouchEnabled = true;
+        tick();
+        assertTrue(questReads > 0 && diaryReads > 0 && combatReads > 0);
+        questReads = diaryReads = combatReads = pouchReads = 0;
+        changed(VarbitID.SLAYER_POINTS, -1);
+        changed(VarbitID.RUNE_POUCH_QUANTITY_1, -1);
+        for (int i = 0; i < 5; i++) tick();
+        assertEquals(1, pouchReads);
+        assertEquals(0, questReads + diaryReads + combatReads);
+        changed(VarbitID.ATJUN_EASY_BANANA, -1);
+        tick();
+        assertEquals(1, diaryReads);
+        changed(-1, CharacterStateExporterPlugin.COMBAT_TASK_VARPS[0]);
+        for (int i = 0; i < 5; i++) tick();
+        assertEquals(1, combatReads);
+        assertEquals(0, questReads);
+        changed(VarbitID.MINIQUESTS_COMPLETED_COUNT, -1);
+        for (int i = 0; i < 5; i++) tick();
+        assertTrue(questReads > 0);
+        assertEquals(1, combatReads);
+        assertEquals(1, diaryReads);
+        assertEquals(1, pouchReads);
+    }
+
+    @Test
+    public void questJournalRefreshesStartsWithoutQuestPoints() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        tick();
+        JsonObject before = saved("quests.json");
+        questState = 0;
+        var journal = new net.runelite.api.events.WidgetLoaded();
+        journal.setGroupId(InterfaceID.QUESTJOURNAL);
+        plugin.onWidgetLoaded(journal);
+        for (int i = 0; i < 5; i++) tick();
+        assertNotEquals(before, saved("quests.json"));
+        assertEquals("quest_journal", saved("quests.json").get("reason").getAsString());
+        assertEquals(1, diaryReads);
+        assertEquals(1, combatReads);
+    }
+
+    @Test
+    public void manualAndScheduledPouchWaitForFullCapture() throws Exception
+    {
+        pouchEnabled = true;
+        for (ExportFrequency mode : List.of(ExportFrequency.MANUAL, ExportFrequency.HOURLY))
+        {
+            frequency = mode;
+            tick();
+            changed(VarbitID.RUNE_POUCH_TYPE_1, -1);
+            tick();
+            assertEquals(0, pouchReads);
+        }
+        now += frequency.intervalMillis;
+        tick();
+        assertEquals(1, pouchReads);
+        assertNotNull(saved("rune_pouch.json"));
+    }
+
+    @Test
+    public void holdingsFailureAndRecoveryAreVisibleInOverview() throws Exception
+    {
+        bankOpen = optedIn = showOverview = true;
+        Path manifest = folder.getRoot().toPath().resolve("manifest.json");
+        Files.createDirectory(manifest);
+        exportNow();
+        assertEquals("failed", row("holdings").get("status").getAsString());
+        Files.delete(manifest);
+        exportNow();
+        assertTrue(Files.isRegularFile(manifest));
+        assertNotEquals("failed", row("holdings").get("status").getAsString());
+    }
+
+    @Test
+    public void automaticFilesFollowEventsWithoutFullExport() throws Exception
     {
         frequency = new CharacterStateExporterConfig() {}.exportFrequency();
         assertEquals(ExportFrequency.AUTOMATIC, frequency);
-        optedIn = showOverview = history = profileEnabled = true;
+        optedIn = showOverview = profileEnabled = true;
         assertNull(tick());
         assertEquals(0, savedXp());
         JsonObject oldQuests = saved("quests.json");
@@ -1440,7 +1449,8 @@ public class HoldingsIntegrationTest
         update(InventoryID.BANK, new Item(101, 20));
         xpEvent(1);
         questState = 2;
-        changed(VarbitID.IRONMAN, -1);
+        varps.put(VarPlayerID.QP, 5);
+        changed(-1, VarPlayerID.QP);
         itemEvent(InventoryID.INV, new Item(101, 3));
         now += 600;
         tick();
@@ -1465,6 +1475,7 @@ public class HoldingsIntegrationTest
         assertNull(tick());
         assertEquals(99, savedXp());
         assertNotEquals(oldQuests, saved("quests.json"));
+        assertEquals(5, saved("character.json").get("quest_points").getAsInt());
         assertEquals(20, quantity("bank.json"));
         assertEquals("cached", row("bank").get("status").getAsString());
         assertFalse(row("inventory").get("pending").getAsBoolean());
@@ -1482,7 +1493,10 @@ public class HoldingsIntegrationTest
     public void legacyBankPreservesSlotsAndSingletonsAndSkipsUnownedRows() throws Exception
     {
         frequency = ExportFrequency.AUTOMATIC;
-        bankOpen = true;
+        bankOpen = pouchEnabled = true;
+        // Same fictional ID in two files. A bank-only reader must still count one.
+        bits.put(VarbitID.RUNE_POUCH_TYPE_1, 1);
+        bits.put(VarbitID.RUNE_POUCH_QUANTITY_1, 24);
         update(InventoryID.BANK, new Item(102, 1), new Item(101, 1));
         sources.put(InventoryID.SEED_VAULT, stub(ItemContainer.class, (method, args) -> items.get(InventoryID.SEED_VAULT)));
         itemEvent(InventoryID.SEED_VAULT, new Item(105, 8));
@@ -1499,7 +1513,7 @@ public class HoldingsIntegrationTest
         if (target != null)
         {
             Path directory = Files.createDirectories(Path.of(target).resolveSibling("legacy-preview"));
-            for (String key : List.of("character", "quests", "diaries", "combat_achievements", "inventory", "equipment", "bank", "seed_vault", "collection_log"))
+            for (String key : List.of("character", "quests", "diaries", "combat_achievements", "inventory", "equipment", "bank", "seed_vault", "collection_log", "rune_pouch"))
                 Files.writeString(directory.resolve(key + ".json"), saved(key + ".json").toString());
         }
         itemEvent(InventoryID.BANK, new Item(102, 1));
@@ -1569,58 +1583,6 @@ public class HoldingsIntegrationTest
     }
 
     @Test
-    public void plannerEditorAndPreviewStayInsideThePlanner() throws Exception
-    {
-        optedIn = bankOpen = storageSignalsEnabled = true;
-        bits.put(VarbitID.BANK_TAB_1, 2);
-        bits.put(VarbitID.PLANK_SACK_OAK, 6);
-        update(InventoryID.BANK, new Item(101, 8));
-        List<String> copies = new java.util.ArrayList<>();
-        SwingUtilities.invokeAndWait(() ->
-        {
-            sidebar.planner.files = new PlanFiles(gson, Runnable::run);
-            sidebar.planner.clipboard = copies::add;
-            sidebar.setAccount("Example", folder.getRoot().toPath());
-        });
-        SwingUtilities.invokeAndWait(() -> {});
-        exportNow();
-        SwingUtilities.invokeAndWait(() ->
-        {
-            click(sidebar, "Open planner");
-            JComboBox<?> view = find(sidebar.planner, JComboBox.class);
-            sidebar.planner.setSize(210, 460);
-            for (String name : Planner.VIEWS)
-            {
-                view.setSelectedItem(name);
-                layoutTree(sidebar.planner);
-                var scroll = find(sidebar.planner, javax.swing.JScrollPane.class);
-                assertTrue(name, scroll.getHeight() >= 200);
-                assertTrue(name, scroll.getX() + scroll.getWidth() <= 210);
-            }
-            view.setSelectedItem("Find items");
-            assertTrue(plannerText(), plannerText().contains("Tab 1") && plannerText().contains("Plank sack 6"));
-            view.setSelectedItem("Private copy");
-            assertTrue(copies.isEmpty());
-            click(sidebar, "Copy preview");
-            assertFalse(copies.get(0).contains("Example"));
-            view.setSelectedItem("File health");
-            assertTrue(plannerText().contains("bank.json"));
-            view.setSelectedItem("My plans");
-            click(sidebar, "Create plan");
-            find(sidebar.planner, javax.swing.JTextPane.class).setText("Trip\n2 Test sword");
-            click(sidebar, "Save plan");
-        });
-        SwingUtilities.invokeAndWait(() ->
-        {
-            assertTrue(plannerText(), plannerText().contains("4 trips"));
-            click(sidebar, "Delete plan");
-            click(sidebar, "Confirm delete");
-        });
-        SwingUtilities.invokeAndWait(() -> assertTrue(plannerText().contains("One line per requirement")));
-        assertEquals("{}", Files.readString(folder.getRoot().toPath().resolve(PlanFiles.FILE)));
-    }
-
-    @Test
     public void maskHidesWorldAndNameAndChangesOnHop() throws Exception
     {
         mask = true;
@@ -1682,6 +1644,100 @@ public class HoldingsIntegrationTest
     }
 
     @Test
+    public void individualBankRequestOnOpenUsesOneReadAndKeepsThePair() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        optedIn = showOverview = bankOpen = true;
+        update(InventoryID.BANK, new Item(101, 4));
+        JsonObject pair = exportNow();
+        bankOpen = false;
+        tick();
+        bankOpen = true;
+        update(InventoryID.BANK, new Item(101, 7));
+        plugin.requestFile("bank");
+        int before = reads;
+        assertEquals(pair, tick());
+        assertEquals(before + 1, reads);
+        assertEquals(7, quantity("bank.json"));
+        assertTrue(row("holdings").get("changes_after_tick").getAsBoolean());
+    }
+
+    @Test
+    public void fullExportConsumesPendingPouchChangeWithoutInvalidatingHoldings() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        optedIn = showOverview = bankOpen = pouchEnabled = true;
+        tick();
+        bits.put(VarbitID.RUNE_POUCH_TYPE_1, 1);
+        bits.put(VarbitID.RUNE_POUCH_QUANTITY_1, 8);
+        changed(VarbitID.RUNE_POUCH_TYPE_1, -1);
+        plugin.requestFile("rune_pouch");
+        JsonObject pair = exportNow();
+        assertEquals(2, pouchReads);
+        assertEquals("manual_panel", saved("rune_pouch.json").get("reason").getAsString());
+        assertEquals(8, quantity("rune_pouch.json"));
+        bits.put(VarbitID.RUNE_POUCH_QUANTITY_1, 7);
+        changed(VarbitID.RUNE_POUCH_QUANTITY_1, -1);
+        assertEquals(pair, tick());
+        assertEquals(3, pouchReads);
+        assertEquals(7, quantity("rune_pouch.json"));
+        assertFalse(row("holdings").has("changes_after_tick"));
+        assertEquals("observed", row("holdings").get("status").getAsString());
+    }
+
+    @Test
+    public void autoReopenComparesBankToHoldingsEvenWithoutAContainerEvent() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        optedIn = showOverview = bankOpen = pouchEnabled = true;
+        update(InventoryID.BANK, new Item(101, 4));
+        JsonObject pair = exportNow();
+        JsonObject manifest = saved("manifest.json");
+        bankOpen = false;
+        tick();
+        bankOpen = true;
+        update(InventoryID.BANK, new Item(101, 4));
+        changed(VarbitID.RUNE_POUCH_QUANTITY_1, -1);
+        tick();
+        assertFalse(row("holdings").has("changes_after_tick"));
+        assertEquals("observed", row("holdings").get("status").getAsString());
+
+        bankOpen = false;
+        tick();
+        update(InventoryID.BANK, new Item(101, 9));
+        bankOpen = true;
+        assertEquals(pair, tick());
+        assertEquals(manifest, saved("manifest.json"));
+        assertEquals(9, quantity("bank.json"));
+        assertEquals("partial", row("holdings").get("status").getAsString());
+        assertTrue(row("holdings").get("changes_after_tick").getAsBoolean());
+
+        assertNotEquals(pair, exportNow());
+        assertEquals("observed", row("holdings").get("status").getAsString());
+        assertFalse(row("holdings").has("changes_after_tick"));
+    }
+
+    @Test
+    public void autoSourceSwitchInvalidatesThePairUntilFullCapture() throws Exception
+    {
+        frequency = ExportFrequency.AUTOMATIC;
+        optedIn = showOverview = bankOpen = true;
+        update(InventoryID.BANK, new Item(101, 4));
+        JsonObject pair = exportNow();
+        bankEnabled = false;
+        assertEquals(pair, tick());
+        assertEquals("disabled", row("bank").get("status").getAsString());
+        assertTrue(row("holdings").has("changes_after_tick"));
+        bankEnabled = true;
+        update(InventoryID.BANK, new Item(101, 9));
+        assertEquals(pair, tick());
+        assertEquals(9, quantity("bank.json"));
+        assertTrue(row("holdings").get("changes_after_tick").getAsBoolean());
+        exportNow();
+        assertFalse(row("holdings").has("changes_after_tick"));
+    }
+
+    @Test
     public void manualCaptureSupersedesAutoQueueAndSurvivesLaterChanges() throws Exception
     {
         frequency = ExportFrequency.AUTOMATIC;
@@ -1710,7 +1766,7 @@ public class HoldingsIntegrationTest
         tick();
         itemEvent(InventoryID.BANK, new Item(101, 5));
         xpEvent(100);
-        changed(VarbitID.IRONMAN, -1);
+        changed(-1, VarPlayerID.QP);
         offer(1, net.runelite.api.GrandExchangeOfferState.BUYING);
         now += TimeUnit.DAYS.toMillis(1);
         tick();
@@ -1813,6 +1869,7 @@ public class HoldingsIntegrationTest
         assertEquals(4, saved("inventory.json").getAsJsonArray("items").get(0).getAsJsonObject().get("quantity").getAsInt());
         assertEquals(character, saved("character.json"));
         assertEquals(capture.get("capture_id"), row("holdings").get("capture_id"));
+        assertTrue(row("holdings").has("changes_after_tick"));
         now += 100000;
         assertNotEquals(capture, tick());
         assertEquals(42, savedXp());
@@ -1834,7 +1891,7 @@ public class HoldingsIntegrationTest
     }
 
     @Test
-    public void scheduledBankRetainsFinalEventAndTimeWithoutCreatingACompletePlan() throws Exception
+    public void scheduledBankRetainsFinalEventAndTimeWithoutRepublishingOnEveryChange() throws Exception
     {
         optedIn = showOverview = true;
         frequency = ExportFrequency.HOURLY;
@@ -1862,21 +1919,18 @@ public class HoldingsIntegrationTest
         assertFalse(changed.isAfter(beforeClose));
         assertEquals(changed.toString(), bank.get("last_changed").getAsString());
         assertEquals("cached", row("bank").get("status").getAsString());
-        assertFalse(Files.exists(dir.resolve(PlannerCache.FILE)));
         now += frequency.intervalMillis;
         assertEquals(bank, tick().getAsJsonObject("datasets").getAsJsonObject("bank"));
         assertEquals(file, saved("bank.json"));
     }
 
     @Test
-    public void scheduledTransferKeepsPriorPlanAndHandlesLoadingAndReopening() throws Exception
+    public void scheduledTransferHandlesLoadingAndReopening() throws Exception
     {
         frequency = ExportFrequency.SIX_HOURS;
         bankOpen = optedIn = showOverview = true;
         update(InventoryID.BANK, new Item(101, 9));
         exportNow();
-        Path file = folder.getRoot().toPath().resolve(PlannerCache.FILE);
-        String original = Files.readString(file);
         itemEvent(InventoryID.BANK, new Item(101, 6));
         update(InventoryID.INV, new Item(101, 3));
         bankOpen = false;
@@ -1888,12 +1942,10 @@ public class HoldingsIntegrationTest
         assertEquals("cached", cached.get("status").getAsString());
         assertEquals(6, quantity("bank.json"));
         assertEquals(3, quantity("inventory.json"));
-        assertEquals(original, Files.readString(file));
         sources.put(InventoryID.BANK, source);
         JsonObject fresh = exportNow().getAsJsonObject("datasets").getAsJsonObject("bank");
         assertEquals("observed", fresh.get("status").getAsString());
         assertEquals(cached.get("last_changed"), fresh.get("last_changed"));
-        assertNotEquals(original, Files.readString(file));
         bankOpen = false;
         now += frequency.intervalMillis;
         JsonObject closed = tick().getAsJsonObject("datasets").getAsJsonObject("bank");

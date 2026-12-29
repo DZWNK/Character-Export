@@ -82,11 +82,6 @@ final class StorageSignals
         .bit("horn_of_plenty_quantity", VarbitID.CHARGES_HORN_OF_PLENTY_QUANTITY)
         .bit("cowbell_amulet_quantity", VarbitID.CHARGES_COWBELL_AMULET_QUANTITY);
 
-    static boolean changed(int bit, int varp)
-    {
-        return SIGNALS.contains(bit);
-    }
-
     static Map<String, Object> capture(Client client)
     {
         return SIGNALS.read(client);

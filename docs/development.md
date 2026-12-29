@@ -163,26 +163,16 @@ RuneLite. Profile matched real sessions separately with owner consent.
 3. Compare a placeholder and an actual single item in bank.json. Check that
    the owned stack appears once and the layout row keeps its slot separately.
 4. Enable the API and overview and export with the bank open. After a gear
-   change, verify that the legacy files update, the planner becomes cached
+   change, verify that the individual files update
    and the capture ID stays fixed. Export again to renew the pair.
-5. Switch to Manual only for the planner test below. Confirm that changing
+5. Switch to Manual only. Confirm that changing
    gear alone no longer changes the separate files. Restore the intended
    frequency after testing.
 
-## 1.0 planner playtest
-
-With setup and all categories expanded, open the planner. Confirm the export menu disappears, results grow with window height and **Back to exports** restores the previous section choices. Confirm the export menu scrolls in a short window.
-
-Use the isolated developer client and a single character. Keep the watcher running through the bank, equipment, world hop and logout sequence above. For [planner coverage](planner.md), also check the following.
-
-1. Leave history off. With Local holdings API off, open the planner and verify setup guidance. Enable the API and include character, quests, diaries and all three personal item sources. Export with the bank loaded.
-2. Verify the saved time. Search for a stack, an equipped item and a placeholder. Compare the counts to the actual bank, inventory and worn gear. A placeholder alone must contribute nothing.
-3. In Next steps compare Song of the Elves gaps, Barrows gloves progress, Fire cape doses and base skill targets to the account. Search quest entries and open a diary journal page before another export.
-4. Change Activities from one to three island trips. Consumables should triple and tools stay at one. Compare gold XP and two potion batches to the ingredient counts. Check Quest prep against a completed quest and an unfinished one.
-5. Compare Gear candidates for two stats. Check the weapon and shield combination. Review Bank insights and check a duplicate stack. Do not consume or sell anything for this test.
-6. If testing history, enable Planner history in the isolated profile. Export twice on the same day and check for one daily sample. Supplies should request more samples. Turn history off and export again. Verify the history file remains unchanged.
-7. Note the Current time and item totals. Close the bank and export. Verify Cached, the original timestamp and unchanged combined counts. Equip or remove one item and export again. Verify the change under Latest items while the plan retains its original locations. Reopen and export to return to Current. An individual export leaves the planner timestamp unchanged. Hop and verify Cached before opening the bank again. Log out and verify that the active plan clears. Restart and sign into the same character to check restoration without a new export.
-8. Record any clipped text, slow searches, unexpected item variants or inaccurate recommendations. The file watcher checks published data. The sidebar still requires visual review.
+6. Enable rune pouch export in Auto. Change rune type, spend a rune,
+   then empty the pouch. Verify the next tick saves the final quantities
+   and then an empty list. Check that quest, diary and combat files stay
+   unchanged. Repeat in Manual only and verify no automatic saves.
 
 ## Measure local storage
 

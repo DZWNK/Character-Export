@@ -4,21 +4,20 @@
 
 **Upgrading directly from 0.6.0** includes the 0.8 and 0.9 features
 below. Version 1.0 restores automatic updates for the original nine
-files by default. Explicit manual and hourly settings remain available.
+files and the rune pouch by default. Explicit manual and hourly settings remain available.
 See the [reader migration guide](docs/consumers.md).
 
-* Remembers visible bank changes between scheduled exports for the current login. Closed-bank exports preserve the change time and mark holdings cached. Latest items shows the retained plan time when available.
-* Adds custom trip lists and goals, snapshot comparisons, more storage locations, file health and a preview for copying selected data inside the planner.
+* Remembers visible bank changes between scheduled exports for the current login. Closed-bank exports preserve the change time and mark holdings cached.
+* Filters variable changes by source and refreshes rune pouch slots on the next eligible tick.
+* Flags older holdings when a separate reading or a change in enabled sources makes the pair stale. Auto and individual exports keep the last full pair intact.
+* Shares same-tick sidebar and Auto reads and records the [trigger for each saved reading](docs/export-schedule.md#what-the-reason-field-means).
 * Adds optional name and world masking and writes compact JSON. Existing files keep their formatting until replaced.
 * Adds reusable Python, JavaScript, C++ and Rust readers and interactive examples in the offline viewer.
-* Queues changed item files and collection pages on the next eligible game tick. Keeps the latest item state during rapid swaps and checks changed progress at most every five ticks. Full exports still drive the planner, API and history.
+* Queues changed item files and collection pages on the next eligible game tick. Keeps the latest item state during rapid swaps and checks changed progress at most every five ticks. Full exports still drive the holdings API.
 * Moves bank layout placeholders to a separate `placeholders` array in `bank.json`. This protects readers that sum positive quantities. Holdings v1 keeps flagged rows in place.
 * Omits bank fillers and provides owned quantities. Updates the combat achievement catalogue and diary mappings. Adds storage sources and optional Slayer assignment data.
 * Adds a [packing list example](examples/check_item.py) and checks that paired item files agree on their format, capture time and plugin build in the example readers.
 
-* Adds the [sidebar planner](docs/planner.md) with snapshot-based goals, trip and quest lists, XP estimates, gear comparisons, item search and bank insights.
-* Keeps the last complete plan across restarts when the Local holdings API is on. Current, Cached and Plan unavailable identify coverage. Latest items shows fresh inventory and equipment separately.
-* Adds opt-in local daily progress history and supply forecasts. Existing holdings and individual export formats stay compatible.
 * Export one core file from the sidebar without restarting the full export timer.
 * See which files need attention and how to retry a failed save.
 * Restore the current profile's defaults after confirmation. Existing files and saved custom choices stay in place.

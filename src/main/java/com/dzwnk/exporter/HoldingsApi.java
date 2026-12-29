@@ -36,9 +36,13 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import net.runelite.api.Item;
 import static com.dzwnk.exporter.CharacterStateExporterPlugin.ContainerKind.BANK;
 import static com.dzwnk.exporter.CharacterStateExporterPlugin.ContainerKind.EQUIPMENT;
@@ -49,21 +53,49 @@ final class HoldingsApi
 {
     private final String loginId = UUID.randomUUID().toString();
     private final Map<ContainerKind, Observation> previous = new EnumMap<>(ContainerKind.class);
-    private volatile String status = "Saving item snapshot…";
+    private EnumSet<ContainerKind> capturedSources = EnumSet.noneOf(ContainerKind.class);
+    private final LongSupplier nanoTime;
+    private volatile Supplier<String> status;
+
+    HoldingsApi()
+    {
+        this(System::nanoTime);
+    }
+
+    HoldingsApi(LongSupplier nanoTime)
+    {
+        this.nanoTime = nanoTime;
+        saving();
+    }
+
+    void saving()
+    {
+        status = () -> "Saving item snapshot…";
+    }
 
     String status()
     {
-        return status;
+        return status.get();
     }
 
     void failed()
     {
-        status = "Item snapshot failed";
+        status = () -> "Item snapshot failed";
     }
 
     void published(Capture capture)
     {
-        status = capture.summary;
+        // The client polls each tick. Only a complete save expires, never a warning.
+        String summary = capture.summary;
+        if (capture.complete)
+        {
+            long savedAt = nanoTime.getAsLong();
+            status = () -> nanoTime.getAsLong() - savedAt < TimeUnit.SECONDS.toNanos(4) ? summary : null;
+        }
+        else
+        {
+            status = () -> summary;
+        }
     }
 
     private static final class Observation
@@ -82,7 +114,22 @@ final class HoldingsApi
         }
     }
 
-    // A prior bank reading may populate cached holdings, never the current planner observation.
+    // Compare independent reads with the last full capture, never with a live container.
+    boolean differs(ContainerKind kind, Item[] items)
+    {
+        if (!capturedSources.contains(kind)) return false;
+        Observation last = previous.get(kind);
+        return last == null || !Arrays.equals(last.raw, items);
+    }
+
+    boolean sourcesChanged(Set<String> enabled)
+    {
+        return capturedSources.contains(BANK) != enabled.contains(BANK.getDatasetKey())
+            || capturedSources.contains(INVENTORY) != enabled.contains(INVENTORY.getDatasetKey())
+            || capturedSources.contains(EQUIPMENT) != enabled.contains(EQUIPMENT.getDatasetKey());
+    }
+
+    // A prior bank reading may populate cached holdings, never a current observation.
     void rememberBank(Item[] items, List<Map<String, Object>> rows, Instant changed, Instant seen)
     {
         previous.put(BANK, new Observation(items, rows, changed, seen));
@@ -128,6 +175,7 @@ final class HoldingsApi
             }
             sections.put(kind.getDatasetKey(), section);
         }
+        capturedSources = settings.clone();
         previous.clear();
         previous.putAll(next);
         Map<String, Object> header = new LinkedHashMap<>();
@@ -149,25 +197,21 @@ final class HoldingsApi
         {
             summary = "Bank loading. Export again.";
         }
-        Capture result = new Capture(header, index, sections, summary);
-        for (ContainerKind kind : observed)
-        {
-            result.observed.put(kind, next.get(kind).rows);
-        }
-        return result;
+        return new Capture(header, index, sections, summary, !settings.isEmpty() && observed.equals(settings));
     }
 
     static final class Capture
     {
         private final String summary;
-        // Only rows observed during this capture. Never expose cached rows as current.
-        final Map<ContainerKind, List<Map<String, Object>>> observed = new EnumMap<>(ContainerKind.class);
+        private final boolean complete;
         final Map<String, Object> manifest;
         private final Map<String, Object> holdings;
 
-        private Capture(Map<String, Object> header, Map<String, Object> index, Map<String, Object> sections, String summary)
+        private Capture(Map<String, Object> header, Map<String, Object> index, Map<String, Object> sections,
+            String summary, boolean complete)
         {
             this.summary = summary;
+            this.complete = complete;
             manifest = new LinkedHashMap<>(header);
             manifest.put("file", "holdings.json");
             manifest.put("datasets", index);

@@ -4,36 +4,40 @@ import com.dzwnk.exporter.CharacterStateExporterPlugin.ContainerKind;
 import java.time.OffsetDateTime;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import net.runelite.api.Item;
 
-/** Client-thread state for the nine original files. No polling thread or missed-interval replay. */
+/** Client-thread state for automatic updates. No polling thread or missed-interval replay. */
 final class LegacyUpdates
 {
     static final List<ContainerKind> ITEMS = List.of(ContainerKind.BANK, ContainerKind.SEED_VAULT,
         ContainerKind.INVENTORY, ContainerKind.EQUIPMENT);
-    private static final List<String> PROGRESS = List.of("character", "quests", "diaries",
-        "combat_achievements", "collection_log");
+    private static final List<String> SOURCES = List.of("character", "quests", "diaries",
+        "combat_achievements", "collection_log", "rune_pouch");
     private static final int PROGRESS_TICKS = 5;
 
     static final class Reading
     {
         final Item[] items;
+        final String reason;
         final String at = OffsetDateTime.now().toString();
 
-        Reading(Item[] items)
+        Reading(Item[] items, String reason)
         {
             this.items = items.clone();
+            this.reason = reason;
         }
     }
 
     private final EnumMap<ContainerKind, Reading> pending = new EnumMap<>(ContainerKind.class);
     private final EnumSet<ContainerKind> observed = EnumSet.noneOf(ContainerKind.class);
     private final Set<String> enabled = new HashSet<>();
-    private final Set<String> dirty = new HashSet<>();
+    private final Map<String, String> dirty = new HashMap<>();
     private int progressDelay;
 
     Set<String> pendingItems()
@@ -58,23 +62,26 @@ final class LegacyUpdates
         return !enabled.isEmpty();
     }
 
-    void changed(String key)
+    // A burst needs one reading per source. Keep the latest trigger through the cooldown.
+    void changed(String key, String reason)
     {
-        dirty.add(key);
+        dirty.put(key, reason);
     }
 
-    void progressChanged()
+    void supersede(String key)
     {
-        changed("quests");
-        changed("diaries");
-        changed("combat_achievements");
+        if (SOURCES.contains(key))
+        {
+            enabled.add(key);
+            dirty.remove(key);
+        }
     }
 
     void fullCapture(CharacterStateExporterConfig config)
     {
         dirty.clear();
         enabled.clear();
-        for (String key : PROGRESS)
+        for (String key : SOURCES)
         {
             if (AccountOverview.enabled(key, config)) enabled.add(key);
         }
@@ -82,9 +89,9 @@ final class LegacyUpdates
         progressDelay = PROGRESS_TICKS + 1;
     }
 
-    Set<String> due(CharacterStateExporterConfig config)
+    Map<String, String> due(CharacterStateExporterConfig config)
     {
-        for (String key : PROGRESS)
+        for (String key : SOURCES)
         {
             if (!AccountOverview.enabled(key, config))
             {
@@ -93,19 +100,25 @@ final class LegacyUpdates
             }
             else if (enabled.add(key) && !"collection_log".equals(key))
             {
-                changed(key);
+                dirty.putIfAbsent(key, "initial_game_tick");
             }
         }
         if (progressDelay > 0) progressDelay--;
-        // A visited page is already known. Saving it needs no progress scan.
-        if (dirty.isEmpty()) return Set.of();
-        if (progressDelay > 0 || (dirty.size() == 1 && dirty.contains("collection_log")))
+        if (dirty.isEmpty()) return Map.of();
+
+        // Pouch slots and scraped pages can be saved without a progress scan.
+        Map<String, String> due = new HashMap<>();
+        for (String key : List.of("collection_log", "rune_pouch"))
         {
-            return dirty.remove("collection_log") ? Set.of("collection_log") : Set.of();
+            String reason = dirty.remove(key);
+            if (reason != null) due.put(key, reason);
         }
-        progressDelay = PROGRESS_TICKS;
-        Set<String> due = Set.copyOf(dirty);
-        dirty.clear();
+        if (progressDelay == 0 && !dirty.isEmpty())
+        {
+            progressDelay = PROGRESS_TICKS;
+            due.putAll(dirty);
+            dirty.clear();
+        }
         return due;
     }
 
@@ -120,11 +133,11 @@ final class LegacyUpdates
         return !observed.contains(kind) || (kind == ContainerKind.BANK && bankOpened);
     }
 
-    void observe(ContainerKind kind, Item[] items)
+    void observe(ContainerKind kind, Item[] items, String reason)
     {
         if (items == null) return;
         observed.add(kind);
-        pending.put(kind, new Reading(items));
+        pending.put(kind, new Reading(items, reason));
     }
 
     void supersede(ContainerKind kind)

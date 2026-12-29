@@ -26,7 +26,6 @@
 package com.dzwnk.exporter;
 
 import java.awt.BorderLayout;
-import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -67,7 +66,6 @@ import net.runelite.client.ui.PluginPanel;
 @Slf4j
 class CharacterStateExporterPanel extends PluginPanel
 {
-    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("h:mm:ss a");
     private static final DateTimeFormatter DATE_TIME_FMT = DateTimeFormatter.ofPattern("MMM d, h:mm:ss a");
     private static final int BUTTON_WIDTH = 192;
     private static final String[] DATASET_FILES = {
@@ -163,10 +161,7 @@ class CharacterStateExporterPanel extends PluginPanel
     private boolean exporting;
     private volatile Path currentOutputDir;
     private final Consumer<String> clipboard;
-    private final CardLayout navigation = new CardLayout();
-    private final JPanel pages = new JPanel(navigation);
     private final JPanel exports = new JPanel();
-    final PlannerPanel planner = new PlannerPanel();
     private final JButton exportButton = createCenteredButton("Export All Data");
     private final JButton copyFolder = createCenteredButton("Copy Folder Path");
     private final JButton copyHoldings = createCenteredButton("Copy Item File Path");
@@ -182,8 +177,6 @@ class CharacterStateExporterPanel extends PluginPanel
     {
         super(false);
         this.clipboard = clipboard;
-        planner.clipboard = clipboard;
-        planner.health = this::healthReport;
         setLayout(new BorderLayout(0, 6));
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
@@ -196,11 +189,8 @@ class CharacterStateExporterPanel extends PluginPanel
         menu.setOpaque(false);
         menu.getViewport().setOpaque(false);
         menu.getVerticalScrollBar().setUnitIncrement(24);
-        pages.setOpaque(false);
-        pages.add(menu, "exports");
-        pages.add(planner, "planner");
         add(header, BorderLayout.NORTH);
-        add(pages, BorderLayout.CENTER);
+        add(menu, BorderLayout.CENTER);
         setBorder(new EmptyBorder(10, 6, 8, 6));
         JLabel title = label("CHARACTER EXPORT", PARCHMENT);
         title.setFont(FontManager.getRunescapeBoldFont());
@@ -218,18 +208,6 @@ class CharacterStateExporterPanel extends PluginPanel
         header.add(exportButton);
         header.add(Box.createVerticalStrut(5));
         scheduleLabel.setVisible(false);
-        JButton navigate = createCenteredButton("Open planner");
-        navigate.addActionListener(e ->
-        {
-            boolean opening = !planner.isVisible();
-            navigation.show(pages, opening ? "planner" : "exports");
-            title.setText(opening ? "PLANNER" : "CHARACTER EXPORT");
-            String action = opening ? "Back to exports" : "Open planner";
-            navigate.setText(action);
-            navigate.setActionCommand(action);
-            if (opening) planner.render();
-        });
-        header.add(navigate);
         exports.add(scheduleLabel);
         manualHint.setVisible(false);
         manualHint.setToolTipText("Manual mode waits for you. Choose Auto in Export frequency for legacy file updates.");
@@ -448,7 +426,6 @@ class CharacterStateExporterPanel extends PluginPanel
             scheduleLabel.setVisible(false);
             manualHint.setVisible(false);
             holdingsLabel.setVisible(false);
-            planner.account(outputDir);
             resetRows(outputDir);
             refreshFileDropdown();
             if (setup != null) setup.accountChanged(outputDir != null && fileDropdown.getItemCount() == 0);
@@ -458,26 +435,6 @@ class CharacterStateExporterPanel extends PluginPanel
     void clearAccount()
     {
         setAccount("Not logged in", null);
-    }
-
-    private String healthReport()
-    {
-        if (currentOutputDir == null) return "Log in to check this character.";
-        StringBuilder report = new StringBuilder("# Last results\n").append(scheduleLabel.getText()).append("\n");
-        for (var entry : statusRows.entrySet())
-        {
-            StatusRow row = entry.getValue();
-            report.append("\n# ").append(row.name.getText()).append(" · ").append(row.value.getText()).append('\n');
-            String hint = row.value.getToolTipText();
-            if (hint != null) report.append(hint).append('\n');
-            report.append(datasetFiles.get(entry.getKey())).append('\n');
-        }
-        if (displayedExtras != null)
-            for (OptionalDataset dataset : OptionalDataset.ALL)
-                if (displayedExtras.containsKey(dataset.key))
-                    report.append("\n# ").append(dataset.key.replace('_', ' ')).append('\n')
-                        .append(displayedExtras.get(dataset.key)).append(" · ").append(dataset.hint).append('\n');
-        return report.append("\nSaved times describe local files. A reader may still need to refresh.").toString();
     }
 
     private void resetRows(Path dir)
@@ -579,7 +536,6 @@ class CharacterStateExporterPanel extends PluginPanel
     {
         if (statuses.equals(displayedExtras)) return;
         displayedExtras = statuses;
-        planner.refreshHealth();
         extrasLabel.setVisible(!statuses.isEmpty());
         extraRows.removeAll();
         extraRows.add(extrasLabel);
@@ -679,7 +635,6 @@ class CharacterStateExporterPanel extends PluginPanel
         health.setForeground(failed > 0 ? FAILURE : enabled > 0 && checked == enabled ? SUCCESS : PARCHMENT);
         health.setToolTipText(attention.length() == 0 ? "Last results this login. Optional files are separate." :
             "<html>Last core results this login" + attention + "<br>Hover over each row for help.</html>");
-        planner.refreshHealth();
         scheduleLabel.setToolTipText(enabled == 0 ? "No core exports enabled." :
             "<html>" + checked + " of " + enabled + " enabled core files saved or checked.<br>"
             + "Includes Character &amp; Progress and Items &amp; Storage.<br>"
@@ -740,12 +695,6 @@ class CharacterStateExporterPanel extends PluginPanel
             if (row != null) row.show(State.FAILED, "Failed", hint);
             if (!exporting) updateSummary();
         });
-    }
-
-    static String formatStatusTime(Instant instant)
-    {
-        ZonedDateTime localTime = instant.atZone(ZoneId.systemDefault());
-        return localTime.toLocalTime().format(TIME_FMT);
     }
 
     static String formatStatusTooltip(Instant instant, String prefix)

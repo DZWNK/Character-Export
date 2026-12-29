@@ -30,11 +30,6 @@ final class Rewards
         .bit("tip_10", VarbitID.GIANTS_FOUNDRY_UNLOCKED_MOULD_TIP_10)
         .bit("tip_11", VarbitID.GIANTS_FOUNDRY_UNLOCKED_MOULD_TIP_11);
 
-    static boolean changed(int bit, int varp)
-    {
-        return SIGNALS.changed(bit, varp);
-    }
-
     static Map<String, Object> capture(Client client)
     {
         return SIGNALS.read(client);

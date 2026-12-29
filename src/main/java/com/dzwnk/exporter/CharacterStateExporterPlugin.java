@@ -110,8 +110,8 @@ import net.runelite.client.util.Filepath;
 @PluginDescriptor(
     name = "Character Export",
     internalName = "character-export",
-    description = "Exports character data to local JSON files and plans goals, supplies, gear and banked XP from saved snapshots.",
-    tags = {"export", "data", "bank", "potion", "quests", "stats", "seed", "inventory", "equipment", "diary", "combat", "collection", "log", "planner"}
+    description = "Exports character data to local JSON files for external tools.",
+    tags = {"export", "data", "bank", "potion", "quests", "stats", "seed", "inventory", "equipment", "diary", "combat", "collection", "log"}
 )
 public class CharacterStateExporterPlugin extends Plugin
 {
@@ -622,51 +622,6 @@ public class CharacterStateExporterPlugin extends Plugin
     private int emptyBankTicks;
     private boolean bankContainerSeen;
     private HoldingsApi holdings;
-    private PlannerSnapshot planning; // client thread, full export only
-    private volatile long plannerGeneration;
-    private Set<String> plannerSources;
-    private boolean recording;
-    private PlannerCache plannerCache;
-    private volatile long bankSession;
-
-    private void ensurePlanner()
-    {
-        if (!config.exportHoldings() || !writesEnabled)
-        {
-            if (plannerCache != null) invalidatePlanner();
-            return;
-        }
-        Set<String> enabled = AccountOverview.settings(config);
-        if (enabled.equals(plannerSources) && recording == config.plannerHistory()) return;
-        invalidatePlanner();
-        recording = config.plannerHistory();
-        plannerSources = enabled;
-        PlannerCache cache = new PlannerCache(accountOutputDir, client.getLocalPlayer().getName().trim(),
-            enabled, recording, gson);
-        plannerCache = cache;
-        if (!SlayerTaskSnapshot.standardWorld(worldTypes())) return;
-        long generation = plannerGeneration;
-        submitWriter(() ->
-        {
-            PlannerSnapshot saved = cache.restore();
-            if (saved != null)
-            {
-                javax.swing.SwingUtilities.invokeLater(() ->
-                {
-                    if (generation == plannerGeneration) panel.planner.showSnapshot(saved, null, false);
-                });
-            }
-        });
-    }
-
-
-    private void invalidatePlanner()
-    {
-        plannerGeneration++;
-        plannerSources = null;
-        plannerCache = null;
-        if (panel != null) panel.planner.clear();
-    }
     private String holdingsStatus;
     private volatile ExecutorService writer;
     private volatile boolean potionStorageAvailable;
@@ -700,7 +655,6 @@ public class CharacterStateExporterPlugin extends Plugin
         writesEnabled = initializeBaseOutputDirectory();
 
         panel = new CharacterStateExporterPanel(this::manualExportAll);
-        panel.planner.files = new PlanFiles(gson, this::submitWriter);
         panel.installFileMenu(config, key -> duringLogin(() -> requestFile(key)));
         panel.installSetup(new ExportPresets(configManager, config), clientThread::invokeLater);
         navButton = NavigationButton.builder()
@@ -863,6 +817,8 @@ public class CharacterStateExporterPlugin extends Plugin
             Set<String> requested = Set.copyOf(selectedFiles);
             selectedFiles.clear();
             runExport("manual_panel_single", requested);
+            // An explicit bank read already handled the opening transition for this tick.
+            if (requested.contains("bank")) previousBank = bankView;
         }
         if (automatic && isCharacterStateReady())
         {
@@ -888,7 +844,7 @@ public class CharacterStateExporterPlugin extends Plugin
     @Subscribe
     public void onStatChanged(StatChanged event)
     {
-        if (automaticLogin()) legacy.changed("character");
+        if (automaticLogin()) legacy.changed("character", "stat_changed");
     }
 
     @Subscribe
@@ -907,20 +863,18 @@ public class CharacterStateExporterPlugin extends Plugin
         {
             if (kind.getInventoryId() != event.getContainerId() || !kind.isEnabled(config)) continue;
             if (kind == ContainerKind.BANK && !bankVisible()) return;
-            if (plannerCache != null && !itemsChangedSinceCapture && kind != ContainerKind.SEED_VAULT)
+            if (config.exportHoldings() && !itemsChangedSinceCapture && kind != ContainerKind.SEED_VAULT)
             {
                 itemsChangedSinceCapture = true;
-                bankSession++;
-                panel.planner.markCached();
             }
-            legacy.observe(kind, event.getItemContainer().getItems());
+            legacy.observe(kind, event.getItemContainer().getItems(), "item_container_changed");
             return;
         }
     }
 
     private void saveLegacyItems(ContainerKind kind, LegacyUpdates.Reading reading)
     {
-        writeContainer(kind, "item_container_changed", reading.items, reading.at);
+        writeContainer(kind, reading.reason, reading.items, reading.at);
     }
 
     private void updateLegacyFiles(BankView previousBank)
@@ -931,16 +885,18 @@ public class CharacterStateExporterPlugin extends Plugin
             if (!legacy.needsInitialRead(kind, config, loaded && previousBank != bankView)) continue;
             if (kind == ContainerKind.BANK && !loaded) continue;
             ItemContainer container = client.getItemContainer(kind.getInventoryId());
-            if (container != null) legacy.observe(kind, container.getItems());
-            else if (kind == ContainerKind.BANK && bankView == BankView.EMPTY) legacy.observe(kind, new Item[0]);
+            String reason = kind == ContainerKind.BANK ? "bank_opened" : "initial_game_tick";
+            if (container != null) legacy.observe(kind, container.getItems(), reason);
+            else if (kind == ContainerKind.BANK && bankView == BankView.EMPTY) legacy.observe(kind, new Item[0], reason);
         }
-        Set<String> due = legacy.due(config);
+        Map<String, String> due = legacy.due(config);
         boolean savedItems = legacy.flushItems(config, this::saveLegacyItems);
-        if (due.contains("character")) exportCharacterSnapshot("stat_changed");
-        if (due.contains("quests")) exportQuestSnapshot("varbit_changed");
-        if (due.contains("diaries")) exportDiarySnapshot("varbit_changed");
-        if (due.contains("combat_achievements")) exportCombatAchievementSnapshot("varbit_changed");
-        if (due.contains("collection_log")) writeCollectionLogSnapshot("collection_log");
+        if (due.containsKey("character")) exportCharacterSnapshot(due.get("character"));
+        if (due.containsKey("rune_pouch")) exportRunePouch(due.get("rune_pouch"));
+        if (due.containsKey("quests")) exportQuestSnapshot(due.get("quests"));
+        if (due.containsKey("diaries")) exportDiarySnapshot(due.get("diaries"));
+        if (due.containsKey("combat_achievements")) exportCombatAchievementSnapshot(due.get("combat_achievements"));
+        if (due.containsKey("collection_log")) writeCollectionLogSnapshot(due.get("collection_log"));
         if (savedItems || !due.isEmpty() || previousBank != bankView
             || (config.exportOverview() && (!overviewPending.equals(legacy.pendingItems())
                 || !AccountOverview.settings(config).equals(overviewSettings))))
@@ -957,13 +913,6 @@ public class CharacterStateExporterPlugin extends Plugin
             collectionRestored = true;
         }
         if (!config.exportHoldings()) holdings = null;
-        ensurePlanner();
-        if (plannerCache != null && config.exportStorageSignals() && SlayerTaskSnapshot.standardWorld(worldTypes()))
-        {
-            if (checks == null) checks = new StorageChecks();
-            checks.tick(client);
-        }
-        else checks = null;
         if (!config.exportFarming() && activeExtras.remove(OptionalDataset.FARMING))
         {
             observations.disable(OptionalDataset.FARMING);
@@ -988,17 +937,6 @@ public class CharacterStateExporterPlugin extends Plugin
     }
 
     private boolean farmingChanged;
-    private StorageChecks checks;
-
-    @Subscribe
-    public void onChatMessage(net.runelite.api.events.ChatMessage event)
-    {
-        if (checks == null || !config.exportStorageSignals() || !config.exportHoldings()
-            || (event.getType() != net.runelite.api.ChatMessageType.GAMEMESSAGE
-            && event.getType() != net.runelite.api.ChatMessageType.SPAM)
-            || client.getGameState() != GameState.LOGGED_IN || !samePlayer()) return;
-        checks.message(client, event.getMessage());
-    }
 
     private boolean samePlayer()
     {
@@ -1049,7 +987,19 @@ public class CharacterStateExporterPlugin extends Plugin
     @Subscribe
     public void onVarbitChanged(VarbitChanged event)
     {
-        if (legacy.active()) legacy.progressChanged();
+        if (legacy.active())
+        {
+            int bit = event.getVarbitId();
+            int varp = event.getVarpId();
+            String source = VARBIT_SOURCES.get(bit);
+            if (source != null) legacy.changed(source, bit == VarbitID.IRONMAN ? "identity_changed" : "varbit_changed");
+            if (varp == VarPlayerID.QP)
+            {
+                legacy.changed("character", "quest_points_changed");
+                legacy.changed("quests", "quest_points_changed");
+            }
+            if (COMBAT_VARPS.contains(varp)) legacy.changed("combat_achievements", "varp_changed");
+        }
         if (activeExtras.contains(OptionalDataset.FARMING)
             && observations.farming.changed(event.getVarbitId(), event.getVarpId()))
         {
@@ -1061,6 +1011,7 @@ public class CharacterStateExporterPlugin extends Plugin
     public void onWidgetLoaded(WidgetLoaded event)
     {
         int groupId = event.getGroupId();
+        if (groupId == InterfaceID.QUESTJOURNAL && legacy.active()) legacy.changed("quests", "quest_journal");
         if (groupId == JOURNAL_INTERFACE_ID)
         {
             duringLogin(this::scrapeDiaryJournal);
@@ -1087,6 +1038,8 @@ public class CharacterStateExporterPlugin extends Plugin
     public void onScriptPostFired(ScriptPostFired event)
     {
         int scriptId = event.getScriptId();
+        // Quest.getState uses a script. Starts need not award points or change completion counts.
+        if (scriptId == ScriptID.QUESTLIST_INIT && legacy.active()) legacy.changed("quests", "quest_list");
         if (scriptId == ScriptID.POTIONSTORE_BUILD || scriptId == ScriptID.POTIONSTORE_DOSE_CHANGE)
         {
             debug("potion_storage", "Potion Storage script fired id={}", scriptId);
@@ -1211,7 +1164,7 @@ public class CharacterStateExporterPlugin extends Plugin
         if (items == null) return;
         if (scheduledBank == null || !Arrays.equals(scheduledBank.items, items))
         {
-            scheduledBank = new LegacyUpdates.Reading(items);
+            scheduledBank = new LegacyUpdates.Reading(items, "scheduled");
         }
         bankLastSeen = Instant.now();
     }
@@ -1241,11 +1194,6 @@ public class CharacterStateExporterPlugin extends Plugin
         {
             emptyBankTicks = 0;
         }
-        if (bankView != next && (next == BankView.CLOSED || next == BankView.LOADING))
-        {
-            bankSession++;
-            panel.planner.markCached();
-        }
         bankView = next;
     }
 
@@ -1265,7 +1213,7 @@ public class CharacterStateExporterPlugin extends Plugin
     private void captureHoldings(Map<ContainerKind, ContainerSnapshot> snapshots)
     {
         Path dir = accountOutputDir;
-        if (!config.exportHoldings() || !writesEnabled || dir == null || planning == null)
+        if (!config.exportHoldings() || !writesEnabled || dir == null)
         {
             holdings = null;
             showHoldingsStatus(null);
@@ -1276,6 +1224,7 @@ public class CharacterStateExporterPlugin extends Plugin
             holdings = new HoldingsApi();
         }
         HoldingsApi api = holdings;
+        api.saving();
         showHoldingsStatus(api.status());
         EnumSet<ContainerKind> enabled = EnumSet.of(ContainerKind.BANK, ContainerKind.INVENTORY, ContainerKind.EQUIPMENT);
         enabled.removeIf(kind -> !kind.isEnabled(config));
@@ -1295,52 +1244,6 @@ public class CharacterStateExporterPlugin extends Plugin
                 return source == null ? null : source.raw;
             },
             (kind, raw) -> snapshots.get(kind).rows);
-        long generation = plannerGeneration;
-        long session = bankSession;
-        PlannerCache cache = plannerCache;
-        PlannerSnapshot snapshot = planning;
-        try
-        {
-            snapshot.load(capture, itemManager);
-            snapshot.bankClosed = enabled.contains(ContainerKind.BANK) && bankView == BankView.CLOSED;
-            if (snapshot.bankObserved) snapshot.details.tabs(client, snapshots.get(ContainerKind.BANK).rows);
-            if (config.exportStorageSignals())
-            {
-                snapshot.details.extra(client, this);
-                if (checks != null) checks.include(snapshot.details);
-            }
-            if (snapshots.containsKey(ContainerKind.LOOTING_BAG))
-                snapshot.details.add("Looting bag", snapshots.get(ContainerKind.LOOTING_BAG).rows, "owned_quantity");
-            if (snapshots.containsKey(ContainerKind.GROUP_STORAGE))
-                snapshot.details.add("Group · shared", snapshots.get(ContainerKind.GROUP_STORAGE).rows, "owned_quantity");
-            if (config.exportCollectionLog() && !collectionLogCache.isEmpty())
-            {
-                snapshot.collection = new java.util.TreeSet<>();
-                for (var page : collectionLogCache.values())
-                {
-                    if (!(page.get("items") instanceof List)) continue;
-                    for (Object entry : (List<?>) page.get("items"))
-                    {
-                        if (!(entry instanceof Map)) continue;
-                        Map<?, ?> item = (Map<?, ?>) entry;
-                        if (Boolean.TRUE.equals(item.get("obtained")) && item.get("id") instanceof Number)
-                            snapshot.collection.add(((Number) item.get("id")).intValue());
-                    }
-                }
-            }
-            ContainerSnapshot vault = snapshots.get(ContainerKind.SEED_VAULT);
-            if (vault != null)
-            {
-                snapshot.vaultObserved = true;
-                for (var row : vault.rows)
-                    snapshot.vault.merge((String) row.get("name"), ((Number) row.get("owned_quantity")).longValue(), Long::sum);
-            }
-        }
-        catch (RuntimeException ex)
-        {
-            snapshot.complete = false;
-            log.warn("Planner data unavailable", ex);
-        }
         AccountOverview index = overview;
         submitWriter(() ->
         {
@@ -1355,19 +1258,8 @@ public class CharacterStateExporterPlugin extends Plugin
             {
                 index.failed("holdings");
                 api.failed();
-                javax.swing.SwingUtilities.invokeLater(() ->
-                {
-                    if (generation == plannerGeneration && index == overview) panel.planner.publicationFailed();
-                });
                 warnOnce("write:holdings", "Failed publishing local holdings snapshot", ex);
-                return;
             }
-            PlannerSnapshot plan = cache.accept(snapshot);
-            javax.swing.SwingUtilities.invokeLater(() ->
-            {
-                if (generation == plannerGeneration && index == overview)
-                    panel.planner.showSnapshot(plan, snapshot, snapshot.complete && session == bankSession);
-            });
         });
     }
 
@@ -1476,7 +1368,6 @@ public class CharacterStateExporterPlugin extends Plugin
             payload.put("combat_level", player.getCombatLevel());
         }
         payload.put("quest_points", client.getVarpValue(VarPlayerID.QP));
-        if (planning != null) planning.points = (int) payload.get("quest_points");
 
         debug("character", "Prepared character export reason={} world={}", reason, client.getWorld());
         updateDatasetStatus("character", "prepared", "ready_to_write", ImmutableMap.of(
@@ -1503,8 +1394,6 @@ public class CharacterStateExporterPlugin extends Plugin
         payload.put("schema_version", 1);
         payload.put("kind", dataset.key);
         payload.putAll(data);
-        if (planning != null && data.get("leprechaun") instanceof Map)
-            planning.details.tools((Map<?, ?>) data.get("leprechaun"));
         writeJson(dataset.key, dataset.file, payload);
     }
 
@@ -1642,7 +1531,6 @@ public class CharacterStateExporterPlugin extends Plugin
             row.put("name", quest.getName());
             row.put("state", state.name());
             quests.add(row);
-            if (planning != null) planning.quests.put(quest.getName(), state.name());
         }
 
         Map<String, Object> payload = basePayload(reason);
@@ -1733,21 +1621,6 @@ public class CharacterStateExporterPlugin extends Plugin
                 }
 
                 tierData.putIfAbsent("task_source", "unknown");
-                if (planning != null) planning.diaryGoals.put(areaName + " " + tierName, tierComplete);
-                if (planning != null && areaName.equals("Lumbridge & Draynor") && tierName.equals("elite"))
-                    planning.lumbridgeElite = tierComplete;
-                if (planning != null && !tierComplete)
-                {
-                    planning.diaries.add(areaName + " " + tierName + " · " + tasksDone + " done");
-                    List<Map<String, Object>> tasks = karamjaTasks != null ? karamjaTasks
-                        : widgetAreaData == null ? null : widgetAreaData.get(tierName);
-                    if (tasks != null)
-                    {
-                        for (var task : tasks)
-                            if (Boolean.FALSE.equals(task.get("complete")))
-                                planning.diaries.add(areaName + " · " + task.get("name"));
-                    }
-                }
                 tierMap.put(tierName, tierData);
                 tiersPossible++;
                 if (tierComplete)
@@ -1765,7 +1638,6 @@ public class CharacterStateExporterPlugin extends Plugin
             "note", "tasks_done counts are always available; named task lists require opening the diary journal in-game"
         ));
         payload.put("diaries", diaries);
-        if (planning != null) planning.tiers = tiersComplete;
 
         debug("diaries", "Prepared diary export reason={} tiersComplete={}/{}", reason, tiersComplete, tiersPossible);
         updateDatasetStatus("diaries", "prepared", "ready_to_write", ImmutableMap.of(
@@ -2119,7 +1991,7 @@ public class CharacterStateExporterPlugin extends Plugin
         if (!filtered.isEmpty())
         {
             diaryWidgetCache.put(areaName, filtered);
-            legacy.changed("diaries");
+            legacy.changed("diaries", "diary_journal_scraped");
             debug("diaries", "Scraped diary journal for {} — {} tiers with tasks", areaName, filtered.size());
         }
     }
@@ -2397,7 +2269,7 @@ public class CharacterStateExporterPlugin extends Plugin
         Map<String, Object> reading = new LinkedHashMap<>(entry);
         reading.put("last_scraped", OffsetDateTime.now().toString());
         collectionLogCache.put(entryName, reading);
-        legacy.changed("collection_log");
+        legacy.changed("collection_log", "collection_log");
     }
 
     private List<Map<String, Object>> extractCollectionLogItems(Widget[] widgets)
@@ -2689,6 +2561,12 @@ public class CharacterStateExporterPlugin extends Plugin
 
     private ContainerSnapshot writeContainer(ContainerKind kind, String reason, Item[] containerItems, String observedAt)
     {
+        // The bank can finish loading without an ItemContainerChanged event.
+        // Full exports replace this baseline after all enabled containers have been read.
+        if (holdings != null && !itemsChangedSinceCapture && holdings.differs(kind, containerItems))
+        {
+            itemsChangedSinceCapture = true;
+        }
         List<Map<String, Object>> items = containerRows(kind, containerItems);
         Map<String, Object> payload = basePayload(reason);
         if (observedAt != null) payload.put("exported_at", observedAt);
@@ -2735,6 +2613,36 @@ public class CharacterStateExporterPlugin extends Plugin
         VarbitID.RUNE_POUCH_QUANTITY_4, VarbitID.RUNE_POUCH_QUANTITY_5, VarbitID.RUNE_POUCH_QUANTITY_6
     };
 
+    // Keep the event filters tied to the same IDs used by the snapshot readers.
+    private static final Set<Integer> COMBAT_VARPS = Arrays.stream(COMBAT_TASK_VARPS)
+        .boxed().collect(java.util.stream.Collectors.toUnmodifiableSet());
+    private static final Map<Integer, String> VARBIT_SOURCES = varbitSources();
+
+    private static Map<Integer, String> varbitSources()
+    {
+        Map<Integer, String> sources = new java.util.HashMap<>();
+        for (int id : RUNE_TYPES) sources.put(id, "rune_pouch");
+        for (int id : RUNE_AMOUNTS) sources.put(id, "rune_pouch");
+        for (int id : CA_TIER_COMPLETE_VARBITS) sources.put(id, "combat_achievements");
+        for (int id : CA_TASK_COUNT_VARBITS) sources.put(id, "combat_achievements");
+        for (Object[] area : DIARY_DEFINITIONS)
+        {
+            for (int i = 1; i < area.length; i++) sources.put((int) area[i], "diaries");
+        }
+        for (int[] tier : DIARY_COUNT_VARBITS)
+        {
+            for (int id : tier) sources.put(id, "diaries");
+        }
+        for (int id : KARAMJA_EASY_TASK_VARBITS) sources.put(id, "diaries");
+        for (int id : KARAMJA_MEDIUM_TASK_VARBITS) sources.put(id, "diaries");
+        for (int id : KARAMJA_HARD_TASK_VARBITS) sources.put(id, "diaries");
+        sources.put(VarbitID.IRONMAN, "character");
+        sources.put(VarbitID.QUESTS_COMPLETED_COUNT, "quests");
+        sources.put(VarbitID.SUBQUESTS_COMPLETED_COUNT, "quests");
+        sources.put(VarbitID.MINIQUESTS_COMPLETED_COUNT, "quests");
+        return Map.copyOf(sources);
+    }
+
     private void exportRunePouch(String reason)
     {
         if (!config.exportRunePouch() || client.getGameState() != GameState.LOGGED_IN || currentAccountName == null)
@@ -2761,7 +2669,6 @@ public class CharacterStateExporterPlugin extends Plugin
             }
         }
         Map<String, Object> payload = basePayload(reason);
-        if (planning != null) planning.details.add("Rune pouch", items, "quantity");
         payload.put("kind", "rune_pouch");
         payload.put("items", items);
         payload.put("item_count", items.size());
@@ -2850,7 +2757,6 @@ public class CharacterStateExporterPlugin extends Plugin
         payload.put("potion_count", potions.size());
         payload.put("total_doses", totalDoses);
         payload.put("vial_count", client.getVarpValue(VarPlayerID.POTIONSTORE_VIALS));
-        if (planning != null) planning.details.add("Potion doses", potions, "doses");
         payload.put("potions", potions);
         debug("potion_storage", "Prepared Potion Storage export reason={} potionCount={} totalDoses={}",
             reason, potions.size(), totalDoses);
@@ -2925,11 +2831,6 @@ public class CharacterStateExporterPlugin extends Plugin
             row.put("boosted_level", client.getBoostedSkillLevel(skill));
             row.put("experience", client.getSkillExperience(skill));
             stats.put(skill.getName(), row);
-            if (planning != null)
-            {
-                planning.levels.put(skill.getName(), (int) row.get("real_level"));
-                planning.xp.put(skill.getName(), (int) row.get("experience"));
-            }
         }
         return stats;
     }
@@ -3008,7 +2909,8 @@ public class CharacterStateExporterPlugin extends Plugin
         boolean visible = !ending && (bankView == BankView.LOADED || bankView == BankView.EMPTY);
         Set<String> pending = ending ? Set.of() : legacy.pendingItems();
         overviewPending = pending;
-        boolean stalePair = itemsChangedSinceCapture && enabled.contains("holdings");
+        boolean stalePair = enabled.contains("holdings")
+            && (itemsChangedSinceCapture || (holdings != null && holdings.sourcesChanged(enabled)));
         overviewSettings = enabled;
         submitWriter(() ->
         {
@@ -3033,7 +2935,6 @@ public class CharacterStateExporterPlugin extends Plugin
 
     private void finishLogin()
     {
-        invalidatePlanner();
         legacy.clear();
         schedule = new ExportSchedule();
         scheduledBank = null;
@@ -3060,7 +2961,6 @@ public class CharacterStateExporterPlugin extends Plugin
         itemsChangedSinceCapture = false;
         overview = new AccountOverview();
         observations = new ExtraObservations();
-        checks = null;
         activeExtras.clear();
         bankView = BankView.CLOSED;
         emptyBankTicks = 0;
@@ -3084,6 +2984,12 @@ public class CharacterStateExporterPlugin extends Plugin
             return;
         }
 
+        // A successful individual read covers any earlier Auto request for this source.
+        if (("manual_panel_single".equals(payload.get("reason")) || "manual_command".equals(payload.get("reason")))
+            && config.exportFrequency() == ExportFrequency.AUTOMATIC)
+        {
+            legacy.supersede(datasetKey);
+        }
         Path outputPath = outputDir.resolve(fileName);
         AccountOverview index = overview;
         submitWriter(() ->
@@ -3196,11 +3102,6 @@ public class CharacterStateExporterPlugin extends Plugin
         Set<String> enabled = AccountOverview.settings(config);
         panel.setGroupIronman(isGroupIronmanAccount());
         panel.beginExport(enabled, requested);
-        if (full && plannerCache != null)
-        {
-            planning = new PlannerSnapshot();
-            planning.standard = SlayerTaskSnapshot.standardWorld(worldTypes());
-        }
         try
         {
             updateReadinessSnapshot();
@@ -3232,7 +3133,6 @@ public class CharacterStateExporterPlugin extends Plugin
         }
         finally
         {
-            planning = null;
             submitWriter(() ->
             {
                 if (login == overview) panel.finishExport();

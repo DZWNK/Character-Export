@@ -79,11 +79,6 @@ final class Bosses
         .group("bests")
         .bit("gargboss_raw", VarbitID.GARGBOSS_FASTESTKILL);
 
-    static boolean changed(int bit, int varp)
-    {
-        return SIGNALS.changed(bit, varp);
-    }
-
     static Map<String, Object> capture(Client client)
     {
         return SIGNALS.read(client);

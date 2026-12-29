@@ -36,7 +36,7 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportFrequency",
         name = "Export frequency",
-        description = "Auto updates the original nine files on changes. Use Export All Data for the planner and other files. Hourly schedules remember bank changes until export. Manual only waits for your request.",
+        description = "Auto updates ten core files on changes. Use Export All Data for holdings and other files. Hourly schedules remember bank changes until export. Manual only waits for your request.",
         position = 0
     )
     default ExportFrequency exportFrequency()
@@ -58,21 +58,10 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportHoldings",
         name = "Local holdings API",
-        description = "Save local holdings and keep the last complete planner snapshot per character. Open your bank to refresh the plan.",
+        description = "Save bank, inventory and equipment together for local readers. Open the bank before exporting.",
         position = 2
     )
     default boolean exportHoldings()
-    {
-        return false;
-    }
-
-    @ConfigItem(
-        keyName = "plannerHistory",
-        name = "Planner history",
-        description = "With Local holdings API, save up to 90 daily supply, XP and progress summaries per character in planner_history.json.",
-        position = 3
-    )
-    default boolean plannerHistory()
     {
         return false;
     }
@@ -296,7 +285,7 @@ public interface CharacterStateExporterConfig extends Config
     @ConfigItem(
         keyName = "exportStorageSignals",
         name = "Storage signals",
-        description = "Save raw storage flags. Include extra boxes, tools and sacks in Find items during a full capture.",
+        description = "Save tool leprechaun, essence pouch and item charge readings during a full export.",
         position = 2,
         section = EXTRAS
     )

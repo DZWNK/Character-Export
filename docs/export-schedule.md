@@ -2,21 +2,28 @@
 
 ## Choose an export frequency
 
-**Auto · legacy files** is the default for new profiles and upgrades
+**Auto · On change** is the default for new profiles and upgrades
 without a saved frequency. The manual and scheduled choices in the 0.8
 and 0.9 previews still work. Check **Export frequency** when upgrading.
 
 | Mode | Automatic work | Full snapshot |
 | --- | --- | --- |
-| Auto · legacy files | Updates the original nine enabled files | Export All Data |
+| Auto · On change | Updates ten files when enabled | Export All Data |
 | Manual only | No change updates or timer | Export All Data |
 | Every 1, 3 or 6 hours | Full runs on the selected interval | Timer or Export All Data |
 
 ### How Auto works
 
 * On a ready login, read available character, quest, diary and combat data.
-  Stat changes refresh character data. Game variable changes queue progress
-  checks. Browse the journal and collection log to capture visible details.
+  Stat changes refresh character data. Diary and combat changes queue
+  only their own checks. Quest points update character and quests.
+  Quest, subquest and miniquest completion counters refresh quests.
+  A quest start may only appear after opening its journal, reloading the
+  quest list or requesting an export. Browse the diary journal and
+  collection log to capture visible details.
+* Rune pouch export reads all six slots at login and when enabled. Type
+  or quantity changes share one read on the next eligible game tick,
+  including when the last rune is removed.
 * Inventory, equipment, bank and seed vault changes are queued for disk
   on the next eligible game tick (normally about 0.6 seconds per tick).
   Multiple changes to one container within a tick produce one final reading.
@@ -31,9 +38,25 @@ and 0.9 previews still work. Check **Export frequency** when upgrading.
   may still be waiting when you log out. Export before leaving when it matters.
 * The writer skips unchanged file content. Separate files can represent
   different moments during a transfer. A reader's polling interval adds delay.
-* The optional overview tracks these publications. A new item event can
-  mark a previous plan cached. Refresh the planner, API pair and history
-  with **Export All Data**. Auto never starts a recurring full export.
+* The optional overview tracks these publications. Refresh the holdings
+  pair with **Export All Data**. Auto never starts a recurring full export.
+
+### What the reason field means
+
+The per-file `reason` string describes the trigger for the saved reading.
+It can vary across versions. Readers should accept unfamiliar strings and
+use login IDs and timestamps to check freshness. A different reason alone
+does not rewrite unchanged data.
+
+* Auto uses `initial_game_tick` for an initial reading and `bank_opened` when
+  opening the bank triggers a read. Item events use `item_container_changed`.
+* Progress checks retain the latest queued trigger per source through the
+  five-tick delay. Examples include `stat_changed`, `quest_points_changed`,
+  `identity_changed`, `varbit_changed`, `varp_changed`, `quest_journal`,
+  `quest_list` and `diary_journal_scraped`.
+* An individual sidebar request covers the same source already queued for
+  Auto. Later changes can still queue the next reading. A full export takes
+  precedence over individual requests due on the same tick.
 
 ### Bank visits between scheduled exports
 
@@ -44,9 +67,7 @@ writing a file on each event. The next export can save that reading even if the
 bank is closed or still loading. For this reading, `bank.json` uses the time
 the current slot contents were first seen in `exported_at`.
 
-The optional holdings files mark an earlier reading **cached**. A new complete
-plan still needs the loaded bank, inventory and equipment together. This keeps
-a transfer from being counted twice. Manual only does not collect bank changes
+The optional holdings files mark an earlier reading **cached**. Manual only does not collect bank changes
 between requests. Leaving scheduled mode, disabling bank export or ending the
 login discards the unpublished reading. Export before hopping or logging out
 to keep a change that has not reached the next interval.

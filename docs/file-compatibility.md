@@ -7,7 +7,7 @@ machine unless the player chooses to share them.
 
 ## Upgrading existing readers
 
-[Auto](export-schedule.md) covers nine original files. A folder notification
+[Auto](export-schedule.md) covers the nine original files and the rune pouch. A folder notification
 can indicate a single changed dataset. The holdings manifest identifies a
 full item capture. In 1.0, bank.json keeps owned stacks in `items` and
 layout markers in `placeholders`. Merge both arrays by slot for a bank

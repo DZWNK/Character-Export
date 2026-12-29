@@ -37,6 +37,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.CountDownLatch;
 import org.junit.Rule;
 import org.junit.Test;
@@ -157,6 +158,30 @@ public class HoldingsApiTest
         assertEquals("Item snapshot failed", api.status());
         api.published(api.capture("test", Instant.now(), enabled, true, k -> empty, HoldingsApiTest::rows));
         assertEquals("Item snapshot: 3/3 saved", api.status());
+    }
+
+    @Test
+    public void onlyCompleteSavesExpireAndAnotherSaveRestartsTheConfirmation()
+    {
+        AtomicLong clock = new AtomicLong();
+        HoldingsApi timed = new HoldingsApi(clock::get);
+        HoldingsApi.Capture full = timed.capture("test", Instant.EPOCH, enabled, true, k -> empty, HoldingsApiTest::rows);
+        timed.published(full);
+        clock.set(3_000_000_000L);
+        assertEquals("Item snapshot: 3/3 saved", timed.status());
+        timed.saving();
+        assertEquals("Saving item snapshot…", timed.status());
+        timed.published(full);
+        clock.set(4_000_000_000L);
+        assertEquals("Item snapshot: 3/3 saved", timed.status());
+        clock.set(7_000_000_000L);
+        assertNull(timed.status());
+        timed.published(timed.capture("test", Instant.EPOCH, enabled, false, k -> empty, HoldingsApiTest::rows));
+        clock.set(12_000_000_000L);
+        assertEquals("Bank cached", timed.status());
+        timed.failed();
+        clock.set(17_000_000_000L);
+        assertEquals("Item snapshot failed", timed.status());
     }
 
     @Test

@@ -7,8 +7,8 @@ these readers.
 
 ## Migrating a 0.6 reader
 
-Keep the existing account folder and filenames. In 1.0 **Auto · legacy files**
-is the default for profiles without a saved frequency. [Check the nine
+Keep the existing account folder and filenames. In 1.0 **Auto · On change**
+is the default for profiles without a saved frequency. [Check the ten
 sources and timing](export-schedule.md). The 0.8 and 0.9 previews used
 manual or scheduled saves. Users with a saved frequency can explicitly
 select Auto to restore change updates. All modes support **Export All Data**.

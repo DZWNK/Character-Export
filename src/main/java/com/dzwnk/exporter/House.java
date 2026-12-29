@@ -23,11 +23,6 @@ final class House
         .varp("teleport8", VarPlayerID.POH_NEXUS_TELEPORT8)
         .varp("teleport9", VarPlayerID.POH_NEXUS_TELEPORT9);
 
-    static boolean changed(int bit, int varp)
-    {
-        return SIGNALS.changed(bit, varp);
-    }
-
     static Map<String, Object> capture(Client client)
     {
         return SIGNALS.read(client);

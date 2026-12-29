@@ -10,42 +10,28 @@ Only enabled sources available to RuneLite can be refreshed.
 
 ## Upgrading from 0.6
 
-**Auto · legacy files** is the 1.0 default when no frequency is saved.
+**Auto · On change** is the 1.0 default when no frequency is saved.
 It keeps the same account folder and automatically updates enabled
 character, quest, diary, combat achievement, collection log, bank, seed
-vault, inventory and equipment files. Load storage to refresh it. Auto queues the latest changed items and
+vault, inventory, equipment and rune pouch files. Load storage to refresh it. Auto queues the latest changed items and
 collection pages on the next eligible game tick (about 0.6 seconds).
 Progress checks run at most every five ticks (about three seconds).
 Disk writes and dashboard refreshes can take longer.
 
 **Export All Data** saves a full snapshot in any mode. Use it for the
-planner, the holdings API and additional files. If you choose **Manual
+holdings API and additional files. If you choose **Manual
 only** or a 1, 3 or 6 hour schedule, automatic change updates stop.
 Scheduled modes remember visible bank changes until the next export in
 the same login, even if the bank closes. Cached bank data keeps its change
-time and stays separate from a fresh planner snapshot.
+time in the holdings API.
 Existing saved frequency choices remain in effect. Check [timing and
 limits](docs/export-schedule.md) and the [reader guide](docs/consumers.md).
 
-## Plan from an export
-
-Enable **Local holdings API** and the bank, equipment and inventory exports.
-With the bank loaded, click **Export All Data**, then **Open planner**.
-Use the [planner guide](docs/planner.md) to check goals, supplies, quests,
-diaries, gear and banked XP. The API keeps one complete plan per character
-in planner_snapshot.json. **Cached** shows its original timestamp after a
-closed-bank export or restart. **Latest items** shows new bag and gear
-readings separately. **Planner history** optionally records daily
-progress in the character folder. History and the API default to off.
-
-The same planner menu includes **My plans** for custom trips and goals,
-**Changes** for comparing captures and **Find items** for locations.
-**File health** works without the API. It reports local export status.
-Use **Private copy** to review a single category before copying it.
+## Privacy and local readers
 
 **Privacy & diagnostics → Mask name and world** substitutes a login alias,
 world 0 and empty world types in future character files and masks the
-Slayer header. The account folder, planner cache, logs and older files can
+Slayer header. The account folder, logs and older files can
 still identify you. Keep the directory private. Turning a source off leaves
 previous files on disk.
 
@@ -73,16 +59,16 @@ settings for this RuneLite profile, including other characters using it.
 **Export All Data** saves the next snapshot. Changing a preset leaves older
 files on disk and keeps your existing schedule.
 
-Presets leave Slayer task, Additional Data, Account overview, Planner history, Local holdings
+Presets leave Slayer task, Additional Data, Account overview, Local holdings
 API and debug logging alone. The API only includes enabled item sources, so
 turning off the bank also removes its contents from the next item snapshot.
 
 ### Restore defaults
 
 In **Setup & presets**, choose **Restore defaults…** to review the reset.
-**Back** cancels it. **Reset** restores Auto for the original nine files and enables
+**Back** cancels it. **Reset** restores Auto for ten core files and enables
 all 13 core exports in the current RuneLite profile. It switches off the API, account
-overview, planner history, Slayer task, additional data and debug logging. Existing files
+overview, Slayer task, additional data and debug logging. Existing files
 and the saved custom preset stay in place. Reset also makes your name and world visible again in future exports. This reset has no undo.
 
 ## Export one file
@@ -98,7 +84,7 @@ Choose **Export All Data** to refresh `holdings.json`. See the
 
 ## Find a setting
 
-**Export frequency**, **Account overview**, **Local holdings API** and **Planner history** stay at the top.
+**Export frequency**, **Account overview** and **Local holdings API** stay at the top.
 Hover over a setting name for help, including which storage to open before exporting.
 Use the arrow beside a section to show or hide its settings. Collapsing a section leaves its choices active.
 
@@ -147,13 +133,12 @@ covers schemas, privacy, fictional accounts, diagnostics and migration.
 ## Local holdings API
 
 Enable **Local holdings API** in Character Export, keep bank, inventory and equipment
-enabled, then open your bank. Click **Export All Data** once it loads. Wait for **Item snapshot: 3/3 saved** under **Items & Storage**.
+enabled, then open your bank. Click **Export All Data** once it loads. Look for **Item snapshot: 3/3 saved** under **Items & Storage**. The confirmation clears after about four seconds. Cached bank and error messages stay visible.
 Use **Files & Tools → Copy Item File Path** to give a local reader the path to `holdings.json`.
 It contains the three sections together. Copying a path does not request another export.
 The optional API is off by default. No network service or upload is involved.
 
-The planner uses this same capture to keep a complete item count separate
-from later, partial readings. Developers can [try a packing list example](docs/consumers.md)
+Developers can [try a packing list example](docs/consumers.md)
 with fictional data and check how it handles a cached bank.
 
 Open the [offline viewer](examples/holdings.html) directly from disk for fictional

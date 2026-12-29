@@ -12,11 +12,6 @@ final class Kingdom
         .bit("approval", VarbitID.MISC_APPROVAL)
         .bit("coffer", VarbitID.MISC_COFFERS);
 
-    static boolean changed(int bit, int varp)
-    {
-        return SIGNALS.changed(bit, varp) || varp == VarPlayerID.MISC_QUEST;
-    }
-
     static Map<String, Object> capture(Client client)
     {
         int favour = client.getVarbitValue(VarbitID.MISC_APPROVAL);

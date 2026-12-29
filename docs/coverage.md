@@ -11,16 +11,16 @@ No interface comparison is implied by a successful compile.
 | Key and fields | Source and provenance | Prerequisite at export | Limits and retained information | Fixture |
 |---|---|---|---|---|
 | character skills, combat_level, account_type, quest_points | Client levels, player and variables, direct | Logged in | Unknown account codes stay unknown | characterAndSlayerHaveSeparateReliableSources |
-| quests states and counts | Quest API, direct | Logged in | Three states only | questBurstSurvivesLogoutInsideCooldown |
+| quests states and counts | Quest API, direct | Logged in | Three states only | questJournalRefreshesStartsWithoutQuestPoints |
 | diaries areas and tiers, complete, tasks_done, tasks, task_source | Tier variables, Karamja task bits and observed journal | Open journals for names | varbits, journal_cache or unknown per tier. Cached names may predate counters | karamjaPartialProgressDoesNotCompleteMultiItemTasks and appendDiaryTaskLine tests |
-| combat_achievements summary, tiers, catalogue | Direct tier counts, struct names and completion bits | Retry incomplete loads manually | tasks_completed uses client counters. named_tasks_completed and tasks_total cover loaded names. Missing, duplicate, out of range or inconsistent rows yield partial. New uncompleted tasks outside the bundled list may escape detection | delayedAccountResolutionPublishesInitialProgressWithoutSync and combatCatalogueIncludesTheLastCompletionWord |
+| combat_achievements summary, tiers, catalogue | Direct tier counts, struct names and completion bits | Retry incomplete loads manually | tasks_completed uses client counters. named_tasks_completed and tasks_total cover loaded names. Missing, duplicate, out of range or inconsistent rows yield partial. New uncompleted tasks outside the bundled list may escape detection | manualExportPublishesInitialProgress and combatCatalogueIncludesTheLastCompletionWord |
 | collection_log tabs and entries_scraped | Observed widgets | Visit each page | Retains visited pages across logins. Absent pages unknown. Unlocks do not prove current ownership | visited_pages |
 | bank items, raw_id, id, quantity, owned_quantity | Direct container or observed stable empty counter | Open bank and finish loading | Closed bank is historical. Placeholders own zero, fillers excluded | freshEmptyBankWithoutContainerNeedsStableVisibleZero |
 | inventory and equipment items | Direct containers | Loaded containers | Slot IDs belong to that container | instantLogoutDrainsBlockedWriterAndLatestArrowTransfer |
 | group_storage items, ownership | Direct group container | Group account, open storage | Shared. Never add to personal totals | groupStorageIsOnlyReadForGroupIronmanAccounts |
 | seed_vault items | Direct container | Open vault | Last observed contents only | seed_vault |
 | looting_bag items | Direct container | Load bag | No inference about unseen bags | looting_bag |
-| rune_pouch items, slot, id, quantity | Direct type and quantity variables, rune enum | Logged in | Up to six slots, ignores loadout presets. No proof of carried pouch | rune_pouch |
+| rune_pouch items, slot, id, quantity | Direct type and quantity variables, rune enum | Logged in | Up to six slots, ignores loadout presets. No proof of carried pouch | pouchChangesCoalesceAndBypassProgressDelay |
 | potion_storage potions, vial_count, total_doses | Client potion enums and dose scripts | Open storage | Finished and unfinished by potion_enum_id, withdraw_item_id and unfinished. Doses do not identify vial sizes | potionStorageRowPreservesDoseCountsAndStableIdentity |
 | slayer_task task | Direct assignment variables | Normal world | Plugin data directory. Empty object for no task | SlayerTaskSnapshotTest |
 | slayer_profile points, streaks and raw flags | Direct variables | Opt in | See [Slayer profile](slayer-profile.md) for slot limits | characterAndSlayerHaveSeparateReliableSources |
@@ -31,7 +31,7 @@ No interface comparison is implied by a successful compile.
 | rewards balances, purchases | Direct variables | Opt in | [Selected shops only](observations.md) | rewardHouseBossAndKingdomUseIndependentSources |
 | bosses counters, bests | Direct variables | Opt in | [Raw signals only](observations.md) | rewardHouseBossAndKingdomUseIndependentSources |
 | kingdom signals, approval_percent | Direct variables | Opt in | [Visit kingdom and sync to confirm zeros](observations.md) | rewardHouseBossAndKingdomUseIndependentSources |
-| exchange slots | Observed offer events | Opt in, slot events | [Observed slots only](observations.md) | exchangeUsesOnlyObservedSlotsAndFlushesOnLogout |
+| exchange slots | Observed offer events | Opt in, slot events | [Observed slots only](observations.md) | exchangePublishesOnlyOnExplicitRequest |
 | holdings datasets, owned_quantity | Derived from three enabled containers | Opt in, loaded sources | [Pair with manifest](holdings.md). Bank can be cached | HoldingsApiTest |
 | account_overview datasets, login_id, login_ended | Publication records | Opt in, end marker at session end | [Read status before data](account-overview.md). Partial rows can also be historical | test_overview.py |
 

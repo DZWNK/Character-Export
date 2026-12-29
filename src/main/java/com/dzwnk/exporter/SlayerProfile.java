@@ -2,8 +2,6 @@ package com.dzwnk.exporter;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
-import java.util.HashSet;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.gameval.VarPlayerID;
@@ -12,19 +10,14 @@ import net.runelite.api.gameval.VarPlayerID;
 final class SlayerProfile
 {
     private static final Map<String, Map<String, Integer>> FIELDS = new LinkedHashMap<>();
-    private static final Set<Integer> WATCH = new HashSet<>();
 
     private static void add(String group, String field, int bit)
     {
         FIELDS.computeIfAbsent(group, ignored -> new LinkedHashMap<>()).put(field, bit);
-        WATCH.add(bit);
     }
 
     static
     {
-        WATCH.add(VarbitID.SLAYER_POINTS);
-        WATCH.add(VarbitID.SLAYER_TASKS_COMPLETED);
-        WATCH.add(VarbitID.SLAYER_WILDERNESS_TASKS_COMPLETED);
         // block_slots
         add("block_slots", "mortimer_1", VarbitID.SLAYER_BLOCKED_MORTIMER_1);
         add("block_slots", "mortimer_2", VarbitID.SLAYER_BLOCKED_MORTIMER_2);
@@ -157,11 +150,6 @@ final class SlayerProfile
         add("rewards", "unlock_gryphons", VarbitID.SLAYER_UNLOCK_GRYPHONS);
         add("rewards", "unlock_aquanites", VarbitID.SLAYER_UNLOCK_AQUANITES);
         add("rewards", "unlock_helm_hooded", VarbitID.SLAYER_UNLOCK_HELM_HOODED);
-    }
-
-    static boolean changed(int bit, int varp)
-    {
-        return WATCH.contains(bit) || varp == VarPlayerID.SLAYER_MORTIMER_TASKS_COMPLETED;
     }
 
     static Map<String, Object> capture(Client client)

@@ -41,8 +41,11 @@ include placeholders inside items. Use owned_quantity for ownership.
 
 Holdings v1 keeps its own login identity. Match holdings_login_id and capture_id
 to the [holdings pair](holdings.md) and check each container's own timestamps.
-A snapshot describes the last run. In Auto, a later personal item change can set
-changes_after_tick and mark a published holdings entry partial.
+A snapshot describes the last full run. A personal item event in Auto,
+a changed reading on bank reopen or individual export, or a change to the
+enabled personal sources can set `changes_after_tick` and mark the existing
+holdings entry partial. Treat the pair as historical in this case. The
+rune pouch and seed vault are separate from the three holdings sources.
 A new full capture clears the warning. Its absence cannot guarantee freshness.
 Logout can mark an existing index ended without rereading the account.
 Separate files can have newer data. Wait for another complete observation

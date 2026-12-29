@@ -34,7 +34,7 @@ public class CharacterExportRegressionTest
         Class<CharacterStateExporterConfig> type = CharacterStateExporterConfig.class;
         Assert.assertEquals("characterStateExporter", type.getAnnotation(ConfigGroup.class).value());
         Map<String, List<String>> expected = Map.of(
-            "", List.of("exportFrequency", "exportOverview", "exportHoldings", "plannerHistory"),
+            "", List.of("exportFrequency", "exportOverview", "exportHoldings"),
             "progress", List.of("exportCharacter", "exportQuests", "exportDiaries", "exportCombatAchievements",
                 "exportCollectionLog", "exportSlayerTask"),
             "storage", List.of("exportBank", "exportInventory", "exportEquipment", "exportRunePouch",
@@ -230,16 +230,14 @@ public class CharacterExportRegressionTest
     }
 
     @Test
-    public void formatStatusTimeStaysCompactAndTooltipIncludesDate()
+    public void statusTooltipIncludesDate()
     {
         ZoneId zone = ZoneId.systemDefault();
         LocalDate yesterday = LocalDate.now(zone).minusDays(1);
         Instant olderExport = yesterday.atStartOfDay(zone).plusHours(15).toInstant();
 
-        String formatted = CharacterStateExporterPanel.formatStatusTime(olderExport);
         String tooltip = CharacterStateExporterPanel.formatStatusTooltip(olderExport, "Saved");
 
-        Assert.assertFalse(formatted.contains(String.valueOf(yesterday.getDayOfMonth())));
         Assert.assertTrue(tooltip.contains("Saved"));
         Assert.assertTrue(tooltip.contains(String.valueOf(yesterday.getDayOfMonth())));
     }

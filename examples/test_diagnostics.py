@@ -11,7 +11,7 @@ from diagnostics import main, report
 
 
 class DiagnosticTest(unittest.TestCase):
-    def test_original_nine_files_and_legacy_bank_totals(self):
+    def test_auto_files_and_legacy_bank_totals(self):
         sample = Path("build/legacy-preview")
         from character_export import Character
         reader = Character(sample.name, sample.parent)
@@ -20,12 +20,16 @@ class DiagnosticTest(unittest.TestCase):
         self.assertEqual(reader.bank_count(101)[1], 1)
         logins = set()
         for name in ("character", "quests", "diaries", "combat_achievements", "inventory",
-                     "equipment", "bank", "seed_vault", "collection_log"):
+                     "equipment", "bank", "seed_vault", "collection_log", "rune_pouch"):
             data = json.loads((sample / (name + ".json")).read_text(encoding="utf-8"))
             validate(name, data)
             logins.add(data["login_id"])
             self.assertTrue(data["session_id"])
             self.assertTrue(data["reason"])
+            if name == "rune_pouch":
+                self.assertEqual(1, data["item_count"])
+                self.assertEqual(101, data["items"][0]["id"])
+                self.assertEqual(24, data["items"][0]["quantity"])
             if name == "bank":
                 self.assertEqual(1, sum(row["quantity"] for row in data["items"]))
                 self.assertEqual(0, data["placeholders"][0]["owned_quantity"])

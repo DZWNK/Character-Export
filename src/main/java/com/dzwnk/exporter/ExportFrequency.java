@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
 
 public enum ExportFrequency
 {
-    AUTOMATIC("Auto · legacy files", 0),
+    AUTOMATIC("Auto · On change", 0),
     MANUAL("Manual only", 0),
     HOURLY("Every hour", 1),
     THREE_HOURS("Every 3 hours", 3),

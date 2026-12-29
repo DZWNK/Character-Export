@@ -28,11 +28,6 @@ final class Unlocks
         .bit("fertile_soil", VarbitID.FOSSIL_MINE_UNLOCKED_ULTRAFERTILESOIL)
         .bit("more_water", VarbitID.FOSSIL_MINE_UNLOCKED_MOREWATER);
 
-    static boolean changed(int bit, int varp)
-    {
-        return bit == VarbitID.FARMING_BLOCKWEEDS || SIGNALS.contains(bit);
-    }
-
     static Map<String, Object> capture(Client client)
     {
         Map<String, Object> data = SIGNALS.read(client);

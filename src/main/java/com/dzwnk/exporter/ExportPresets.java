@@ -90,12 +90,11 @@ final class ExportPresets
         boolean overview = config.exportOverview();
         boolean mask = config.maskIdentity();
         boolean debug = config.debugLogging();
-        boolean history = config.plannerHistory();
         return () ->
         {
             if (profile != store.profile() || !enabled.equals(AccountOverview.settings(config))
                 || frequency != config.exportFrequency() || overview != config.exportOverview()
-                || mask != config.maskIdentity() || history != config.plannerHistory() || debug != config.debugLogging()) return "Settings changed. Retry.";
+                || mask != config.maskIdentity() || debug != config.debugLogging()) return "Settings changed. Retry.";
             store.restoreDefaults();
             last = null;
             return "Defaults restored.";
