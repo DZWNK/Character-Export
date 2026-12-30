@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Character Export local holdings API v1",
+  "type": "object",
+  "required": ["schema_version", "plugin_version", "login_id", "capture_id", "captured_at", "datasets"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "plugin_version": {"type": "string"},
+    "login_id": {"type": "string", "format": "uuid"},
+    "capture_id": {"type": "string", "format": "uuid"},
+    "captured_at": {"$ref": "#/$defs/time"},
+    "file": {"const": "holdings.json"},
+    "datasets": {
+      "type": "object",
+      "required": ["bank", "inventory", "equipment"],
+      "properties": {
+        "bank": {"$ref": "#/$defs/section"},
+        "inventory": {"$ref": "#/$defs/section"},
+        "equipment": {"$ref": "#/$defs/section"}
+      }
+    }
+  },
+  "if": {"required": ["file"]},
+  "then": {"properties": {"datasets": {"additionalProperties": {"not": {"required": ["items"]}}}}},
+  "else": {
+    "properties": {
+      "datasets": {
+        "additionalProperties": {
+          "if": {"properties": {"status": {"enum": ["observed", "cached"]}}},
+          "then": {"required": ["items"]}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "time": {"type": "string", "format": "date-time"},
+    "section": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": {"enum": ["disabled", "unknown", "cached", "observed"]},
+        "last_observed": {"$ref": "#/$defs/time"},
+        "last_changed": {"$ref": "#/$defs/time"},
+        "refresh_hint": {"type": "string"},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/item"}}
+      },
+      "if": {"properties": {"status": {"enum": ["observed", "cached"]}}},
+      "then": {"required": ["last_observed", "last_changed"]},
+      "else": {"not": {"required": ["items"]}}
+    },
+    "item": {
+      "type": "object",
+      "required": ["slot", "id", "raw_id", "name", "quantity", "owned_quantity"],
+      "properties": {
+        "slot": {"type": "integer", "minimum": 0},
+        "id": {"type": "integer", "minimum": 1},
+        "raw_id": {"type": "integer", "minimum": 1},
+        "name": {"type": "string"},
+        "quantity": {"type": "integer", "minimum": 1},
+        "owned_quantity": {"type": "integer", "minimum": 0},
+        "placeholder": {"type": "boolean"}
+      },
+      "if": {"required": ["placeholder"], "properties": {"placeholder": {"const": true}}},
+      "then": {"properties": {"owned_quantity": {"const": 0}}},
+      "else": {"properties": {"owned_quantity": {"minimum": 1}}}
+    }
+  }
+}
